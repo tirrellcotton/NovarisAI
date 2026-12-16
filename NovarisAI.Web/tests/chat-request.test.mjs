@@ -65,7 +65,7 @@ function setup(t, { optionalControls = true, missingSelector } = {}) {
         ["[data-chat-request-status]", status], ["[data-chat-conversation-id]", conversation],
         ["[name=Prompt]", prompt], ["input[name=__RequestVerificationToken]", token]
     ]);
-    if (optionalControls) form.selectors.set("[data-valmsg-summary]", errors);
+    if (optionalControls) form.selectors.set("[data-chat-request-error]", errors);
     form.selectors.delete(missingSelector);
     const documentElements = new Map([
         ["[data-chat-request-form]", form], ["[data-chat-response]", panel]
@@ -238,7 +238,7 @@ test("failed history clearing preserves messages and restores controls", async t
     assertIdle(ui);
 });
 
-test("chat works without optional history controls and validation summary", async t => {
+test("chat works without optional history controls and request error feedback", async t => {
     const ui = setup(t, { optionalControls: false });
     await ui.send();
     assert.equal(ui.assistant().textContent, "Hello");

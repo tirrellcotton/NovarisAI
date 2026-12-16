@@ -2,36 +2,60 @@
     var supportedThemes = ThemeOptions.All;
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <meta name="theme-color" content="#f6f7f9" data-theme-color />
-    <title>@ViewData["Title"] - Novaris AI</title>
-    <link rel="icon" type="image/png" href="~/favicon.png"/>
+    <meta name="theme-color" content="#EFF4F7" data-theme-color />
+    <title>@ViewData["Title"] · Novaris AI</title>
+    <link rel="icon" type="image/png" href="~/favicon.png" asp-append-version="true"/>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true"/>
     <script type="importmap"></script>
     <script>
         window.novarisThemes = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(supportedThemes));
 
         (() => {
-            try {
-                const theme = window.localStorage.getItem("novaris-theme");
-                const supportedThemes = Array.isArray(window.novarisThemes)
-                    ? window.novarisThemes
-                    : [];
+            const root = document.documentElement;
+            let storedTheme;
 
-                if (supportedThemes.includes(theme)) {
-                    document.documentElement.dataset.theme = theme;
-                }
+            try {
+                storedTheme = window.localStorage.getItem("novaris-theme");
             } catch {
             }
+
+            const theme = storedTheme === "blue" ? "dark" : storedTheme;
+            if (window.novarisThemes.includes(theme)) {
+                root.dataset.theme = theme;
+                root.dataset.themePreference = "explicit";
+                return;
+            }
+
+            root.dataset.theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         })();
     </script>
+    <link rel="stylesheet" href="~/novaris/novaris.css" asp-append-version="true"/>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true"/>
 </head>
 <body class="site">
+<header class="site-header">
+    <div class="site-header__inner">
+        <a class="site-brand" asp-controller="Home" asp-action="Index">
+            <span class="novaris-mark site-brand__mark" aria-hidden="true"></span>
+            <span class="site-brand__name">Novaris <span class="site-brand__accent">AI</span></span>
+        </a>
+        <button type="button" class="theme-toggle" role="switch" aria-label="Dark theme"
+                aria-checked="false" title="Toggle color theme" data-theme-toggle>
+            <svg class="line-icon theme-toggle__sun" viewBox="0 0 24 24" aria-hidden="true">
+                <use href="@(Url.Content("~/novaris/icons.svg"))#nv-sun"/>
+            </svg>
+            <svg class="line-icon theme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true">
+                <use href="@(Url.Content("~/novaris/icons.svg"))#nv-moon"/>
+            </svg>
+        </button>
+    </div>
+</header>
 <div class="site__content">
-    <main role="main" class="site__main">
+    <main class="site__main">
         @RenderBody()
     </main>
 </div>

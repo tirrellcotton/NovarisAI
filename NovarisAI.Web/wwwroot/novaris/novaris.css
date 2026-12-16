@@ -1,0 +1,52 @@
+/* Novaris UI v1.0 — semantic theme tokens */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --nv-canvas: #EFF4F7;
+  --nv-surface: #FFFFFF;
+  --nv-surface-raised: #F6F9FB;
+  --nv-border: #CBD8E0;
+  --nv-control-border: #718794;
+  --nv-text: #152B3A;
+  --nv-muted: #49616F;
+  --nv-primary: #006C89;
+  --nv-on-primary: #FFFFFF;
+  --nv-accent: #087D70;
+  --nv-on-accent: #FFFFFF;
+  --nv-success: #237445;
+  --nv-warning: #966007;
+  --nv-danger: #B52E42;
+  --nv-focus: #006C89;
+  --nv-grid: #DCE7EC;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --nv-canvas: #09131F;
+  --nv-surface: #101F2D;
+  --nv-surface-raised: #172C3B;
+  --nv-border: #314A5B;
+  --nv-control-border: #708A9B;
+  --nv-text: #ECF6FA;
+  --nv-muted: #ADC2CF;
+  --nv-primary: #73DCF2;
+  --nv-on-primary: #09232C;
+  --nv-accent: #64D6AE;
+  --nv-on-accent: #09291F;
+  --nv-success: #80DDA6;
+  --nv-warning: #F1CB77;
+  --nv-danger: #FF9DA8;
+  --nv-focus: #73DCF2;
+  --nv-grid: #1B2D3C;
+}
+:root {
+  --nv-font: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --nv-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --nv-mono: "JetBrains Mono", Consolas, monospace;
+  --nv-radius: 8px;
+  --nv-space-1: 4px;
+  --nv-space-2: 8px;
+  --nv-space-3: 12px;
+  --nv-space-4: 16px;
+  --nv-space-6: 24px;
+  --nv-space-8: 32px;
+  --nv-duration: 160ms;
+}
