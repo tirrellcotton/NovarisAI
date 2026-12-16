@@ -15,19 +15,12 @@ declare global {
 const themeStorageKey = "novaris-theme";
 const fallbackTheme = "light";
 const supportedThemes = readSupportedThemes();
-const themeColors: Record<string, string> = {
-    light: "#f6f7f9",
-    dark: "#171a1d",
-    blue: "#0d1220"
-};
 const phi4Model = "phi4";
 const phi4Presets = new Set([
     "Math",
     "AnalyticalReasoning",
     "TechnicalProblemSolving"
 ]);
-
-applyStoredTheme();
 
 whenDocumentReady(() => {
     initializeThemeToggle();
@@ -42,33 +35,35 @@ function initializeSyntaxHighlighting(): void {
     highlightCodeBlocks(document);
 }
 
+/** Synchronizes the theme switch with the theme set before the page rendered. */
 function initializeThemeToggle(): void {
-    const root = document.documentElement;
-    const themeButtons = Array.from(
-        document.querySelectorAll<HTMLButtonElement>("[data-theme-option]"));
-
-    if (themeButtons.length === 0) {
+    const toggle = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
+    if (!toggle) {
         return;
     }
 
-    const activeTheme = isThemeName(root.dataset.theme)
-        ? root.dataset.theme
-        : readStoredTheme() ?? fallbackTheme;
+    const root = document.documentElement;
+    const initialTheme = root.dataset.theme;
+    const activeTheme = isThemeName(initialTheme) ? initialTheme : fallbackTheme;
 
-    applyTheme(activeTheme, root, themeButtons);
+    applyTheme(activeTheme, root, toggle);
+    watchSystemTheme(root, toggle);
 
-    for (const button of themeButtons) {
-        button.addEventListener("click", () => {
-            const requestedTheme = button.dataset.themeOption;
+    toggle.addEventListener("click", () => {
+        const requestedTheme = root.dataset.theme === "dark" ? "light" : "dark";
+        root.dataset.themePreference = "explicit";
+        applyTheme(requestedTheme, root, toggle);
+        storeTheme(requestedTheme);
+    });
+}
 
-            if (!isThemeName(requestedTheme)) {
-                return;
-            }
-
-            applyTheme(requestedTheme, root, themeButtons);
-            storeTheme(requestedTheme);
-        });
-    }
+function watchSystemTheme(root: HTMLElement, toggle: HTMLButtonElement): void {
+    const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+    systemTheme.addEventListener("change", (preference) => {
+        if (root.dataset.themePreference !== "explicit") {
+            applyTheme(preference.matches ? "dark" : "light", root, toggle);
+        }
+    });
 }
 
 function initializePhi4PresetSelection(): void {
@@ -99,43 +94,21 @@ function highlightCodeBlocks(container: ParentNode): void {
     }
 }
 
-function applyStoredTheme(): void {
-    const storedTheme = readStoredTheme();
-
-    if (storedTheme !== null) {
-        document.documentElement.dataset.theme = storedTheme;
-    }
-}
-
 function applyTheme(
     theme: ThemeName,
     root: HTMLElement,
-    themeButtons: HTMLButtonElement[]): void {
+    toggle: HTMLButtonElement): void {
     root.dataset.theme = theme;
-    updateThemeColor(theme);
-
-    for (const button of themeButtons) {
-        const isActive = button.dataset.themeOption === theme;
-        button.setAttribute("aria-pressed", isActive ? "true" : "false");
-        button.classList.toggle("theme-toggle__button--active", isActive);
-    }
+    toggle.setAttribute("aria-checked", String(theme === "dark"));
+    updateThemeColor(root);
 }
 
-function updateThemeColor(theme: ThemeName): void {
-    const themeColor = themeColors[theme];
+function updateThemeColor(root: HTMLElement): void {
+    const themeColor = window.getComputedStyle(root).getPropertyValue("--nv-canvas").trim();
     const themeColorMeta = document.querySelector<HTMLMetaElement>("[data-theme-color]");
 
-    if (themeColor !== undefined && themeColorMeta !== null) {
+    if (themeColor && themeColorMeta) {
         themeColorMeta.content = themeColor;
-    }
-}
-
-function readStoredTheme(): ThemeName | null {
-    try {
-        const storedTheme = window.localStorage.getItem(themeStorageKey);
-        return isThemeName(storedTheme) ? storedTheme : null;
-    } catch {
-        return null;
     }
 }
 

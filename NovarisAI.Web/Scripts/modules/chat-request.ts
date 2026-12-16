@@ -36,10 +36,10 @@ function findChatElements() {
 
     const clearHistoryForm = document.querySelector<HTMLFormElement>("[data-chat-clear-form]");
     const clearHistoryButton = clearHistoryForm?.querySelector<HTMLButtonElement>("[data-chat-clear]");
-    const validationSummary = form.querySelector<HTMLElement>("[data-valmsg-summary]");
+    const requestError = form.querySelector<HTMLElement>("[data-chat-request-error]");
 
     return {
-        form, ...controls, responsePanel, history, validationSummary,
+        form, ...controls, responsePanel, history, requestError,
         clearHistoryForm, clearHistoryButton
     };
 }
@@ -108,26 +108,20 @@ class ChatRequestController {
         submitStatus.hidden = true;
     }
 
-    /** Displays a request error in the optional validation summary. */
+    /** Displays a request error beside the chat actions. */
     private showError(message: string): void {
-        const { validationSummary } = this.elements;
-        if (!validationSummary) {
-            return;
+        const { requestError } = this.elements;
+        if (requestError) {
+            requestError.textContent = message;
         }
-
-        validationSummary.textContent = message;
-        validationSummary.classList.add("validation-summary-errors");
     }
 
-    /** Clears the optional validation summary before a new operation. */
+    /** Clears the request error before a new operation. */
     private clearError(): void {
-        const { validationSummary } = this.elements;
-        if (!validationSummary) {
-            return;
+        const { requestError } = this.elements;
+        if (requestError) {
+            requestError.textContent = "";
         }
-
-        validationSummary.textContent = "";
-        validationSummary.classList.remove("validation-summary-errors");
     }
 
     /** Appends a plain-text chat message and returns its content element. */

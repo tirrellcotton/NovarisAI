@@ -3,22 +3,24 @@
     ViewData["Title"] = "Error";
 }
 
-<section class="error-page">
-    <h1 class="error-page__title error-page__title--danger">Error.</h1>
-    <h2 class="error-page__subtitle error-page__subtitle--danger">An error occurred while processing your request.</h2>
+<section class="info-page info-page--error" aria-labelledby="error-heading">
+    <svg class="line-icon info-page__icon" viewBox="0 0 24 24" aria-hidden="true">
+        <use href="@(Url.Content("~/novaris/icons.svg"))#nv-warning"/>
+    </svg>
+    <h1 id="error-heading" class="info-page__title">An error occurred while processing your request.</h1>
 
     @if (Model.ShowRequestId)
     {
-        <p class="error-page__meta">
+        <p>
             <strong>Request ID:</strong> <code>@Model.RequestId</code>
         </p>
     }
 
-    <h3 class="error-page__heading">Development Mode</h3>
-    <p class="error-page__text">
+    <h2>Development Mode</h2>
+    <p>
         Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.
     </p>
-    <p class="error-page__text">
+    <p>
         <strong>The Development environment shouldn't be enabled for deployed applications.</strong>
         It can result in displaying sensitive information from exceptions to end users.
         For local debugging, enable the <strong>Development</strong> environment by setting the <strong>ASPNETCORE_ENVIRONMENT</strong> environment variable to <strong>Development</strong>

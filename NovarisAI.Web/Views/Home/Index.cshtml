@@ -2,25 +2,18 @@
 @inject NovarisAI.Web.Services.IMarkdownRenderer MarkdownRenderer
 
 @{
-    ViewData["Title"] = "Novaris AI";
+    ViewData["Title"] = "Chat workspace";
 }
 
 <section class="chat-shell">
+    <h1 class="workspace-title">@ViewData["Title"]</h1>
     <div class="chat-shell__workspace">
-        <section class="chat__panel" aria-labelledby="prompt-heading">
-            <div class="chat__panel-header chat__panel-header--prompt">
-                <div>
-                    <h2 id="prompt-heading" class="chat__panel-title">Ask Novaris AI</h2>
-                </div>
-                <div class="theme-toggle" role="group" aria-label="Color theme">
-                    @foreach (var theme in ThemeOptions.All)
-                    {
-                        var themeLabel = char.ToUpperInvariant(theme[0]) + theme[1..];
-                        <button type="button" class="theme-toggle__button" data-theme-option="@theme" aria-pressed="false">
-                            @themeLabel
-                        </button>
-                    }
-                </div>
+        <section class="chat__panel chat__panel--prompt" aria-labelledby="prompt-heading">
+            <div class="chat__panel-header">
+                <svg class="line-icon chat__panel-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="@(Url.Content("~/novaris/icons.svg"))#nv-terminal"/>
+                </svg>
+                <h2 id="prompt-heading" class="chat__panel-title">Ask Novaris AI</h2>
             </div>
 
             <form asp-action="Index"
@@ -37,7 +30,7 @@
                      class="chat__validation chat__validation--summary">
                 </div>
 
-                <div class="chat__settings" aria-label="Request settings">
+                <div class="chat__settings" role="group" aria-label="Request settings">
                     <div class="chat__field">
                         <label asp-for="SelectedModel" class="chat__label"></label>
                         <select asp-for="SelectedModel" class="chat__select" data-chat-model>
@@ -58,18 +51,18 @@
                             {
                                 var label = preset switch
                                 {
-                                    NovarisAI.Core.Models.PromptPreset.General => "💬 General",
-                                    NovarisAI.Core.Models.PromptPreset.CSharpDeveloper => "💻 .NET Developer",
-                                    NovarisAI.Core.Models.PromptPreset.Frontend => "🎨 Front End Developer",
-                                    NovarisAI.Core.Models.PromptPreset.PythonDeveloper => "🐍 Python Developer",
-                                    NovarisAI.Core.Models.PromptPreset.CodeReview => "🔍 Code Review",
-                                    NovarisAI.Core.Models.PromptPreset.UnitTests => "🧪 Unit Tests",
-                                    NovarisAI.Core.Models.PromptPreset.SoftwareArchitecture => "🏗️ Software Architecture",
-                                    NovarisAI.Core.Models.PromptPreset.SQL => "🗄️ Databases",
-                                    NovarisAI.Core.Models.PromptPreset.Documentation => "📝 Documentation",
-                                    NovarisAI.Core.Models.PromptPreset.Math => "🧮 Math (Phi-4)",
-                                    NovarisAI.Core.Models.PromptPreset.AnalyticalReasoning => "🧠 Analytical Reasoning (Phi-4)",
-                                    NovarisAI.Core.Models.PromptPreset.TechnicalProblemSolving => "🛠️ Technical Problem Solving (Phi-4)",
+                                    NovarisAI.Core.Models.PromptPreset.General => "General",
+                                    NovarisAI.Core.Models.PromptPreset.CSharpDeveloper => ".NET Developer",
+                                    NovarisAI.Core.Models.PromptPreset.Frontend => "Front End Developer",
+                                    NovarisAI.Core.Models.PromptPreset.PythonDeveloper => "Python Developer",
+                                    NovarisAI.Core.Models.PromptPreset.CodeReview => "Code Review",
+                                    NovarisAI.Core.Models.PromptPreset.UnitTests => "Unit Tests",
+                                    NovarisAI.Core.Models.PromptPreset.SoftwareArchitecture => "Software Architecture",
+                                    NovarisAI.Core.Models.PromptPreset.SQL => "Databases",
+                                    NovarisAI.Core.Models.PromptPreset.Documentation => "Documentation",
+                                    NovarisAI.Core.Models.PromptPreset.Math => "Math (Phi-4)",
+                                    NovarisAI.Core.Models.PromptPreset.AnalyticalReasoning => "Analytical Reasoning (Phi-4)",
+                                    NovarisAI.Core.Models.PromptPreset.TechnicalProblemSolving => "Technical Problem Solving (Phi-4)",
                                     _ => preset.ToString()
                                 };
 
@@ -83,12 +76,12 @@
                 </div>
 
                 <div class="chat__field">
-                    <label asp-for="Prompt" class="chat__label"></label>
+                    <label asp-for="Prompt" class="chat__label">Prompt</label>
                     <textarea asp-for="Prompt"
                               class="chat__textarea"
-                              rows="8"
+                              rows="6"
                               aria-describedby="prompt-keyboard-hint"
-                              placeholder="Ask a coding, math, analysis, architecture, documentation, or technical problem-solving question...">
+                              placeholder="Write a prompt…">
                     </textarea>
 
                     <div class="chat__prompt-options" data-chat-prompt-options hidden>
@@ -106,53 +99,73 @@
 
                 <div class="chat__actions">
                     <button type="submit" class="chat__submit" data-chat-submit>
-                        <span class="chat__submit-label">Ask Novaris AI</span>
+                        <span class="chat__submit-label">
+                            Send prompt
+                            <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <use href="@(Url.Content("~/novaris/icons.svg"))#nv-arrow"/>
+                            </svg>
+                        </span>
                         <span class="chat__submit-status" aria-live="polite" hidden>
                             <span class="chat__spinner" aria-hidden="true"></span>
                             Sending request
                         </span>
                     </button>
-                    <button type="button" class="chat__submit chat__stop" data-chat-stop hidden>Stop request</button>
+                    <button type="button" class="chat__submit chat__submit--secondary chat__stop" data-chat-stop hidden>
+                        <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="5" y="5" width="14" height="14" rx="2"/>
+                        </svg>
+                        Stop request
+                    </button>
                 </div>
                 <p class="chat__request-status" role="status" data-chat-request-status></p>
+                <p class="chat__validation chat__validation--request" role="alert" data-chat-request-error></p>
 
-                <aside class="chat__model-guide" aria-labelledby="model-guide-heading">
-                    <h3 id="model-guide-heading" class="chat__model-guide-title">Model guide</h3>
+                <details class="chat__model-guide">
+                    <summary class="chat__model-guide-title">Model guide</summary>
                     <ul class="chat__model-guide-list">
                         <li><strong>Gemma 3 12B:</strong> General-purpose assistant for explanations, drafting, summaries, and broad questions.</li>
                         <li><strong>Qwen Coder 7B:</strong> Fast, lightweight coding help for quick snippets and straightforward programming tasks.</li>
                         <li><strong>Qwen Coder 14B:</strong> Primary coding model for involved implementation, debugging, and code reasoning.</li>
                         <li><strong>Phi-4:</strong> Technical reasoning for analytical, math, logic, and technical problem-solving tasks.</li>
                     </ul>
-                </aside>
+                </details>
             </form>
         </section>
 
-        <section class="chat__panel chat__panel--response"
-                 aria-labelledby="response-heading"
-                 data-chat-response
-                 @(Model.Messages.Count == 0 ? "hidden" : "")>
+        <section class="chat__panel chat__panel--conversation" aria-labelledby="response-heading">
             <div class="chat__panel-header">
-                <div>
-                    <h2 id="response-heading" class="chat__panel-title">Conversation history</h2>
-                </div>
+                <svg class="line-icon chat__panel-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 4h16v12H9l-5 4V4Zm4 5h8m-8 3h5"/>
+                </svg>
+                <h2 id="response-heading" class="chat__panel-title">Conversation history</h2>
                 <form asp-action="ClearHistory" asp-controller="Home" method="post"
                       class="chat__clear-history-form" data-chat-clear-form>
                     <input type="hidden" name="conversationId" value="@Model.ConversationId" />
-                    <button type="submit" class="chat__submit" data-chat-clear>Clear History</button>
+                    <button type="submit" class="chat__submit chat__submit--secondary" data-chat-clear>
+                        Clear history
+                    </button>
                 </form>
             </div>
 
-            <div class="chat__history" data-chat-history>
-                @foreach (var message in Model.Messages)
-                {
-                    <article class="chat__message chat__message--@message.Role">
-                        <p class="chat__message-role">@message.Role</p>
-                        <div class="chat__message-content markdown-content markdown-content--rendered">
-                            @Html.Raw(MarkdownRenderer.Render(message.Content))
-                        </div>
-                    </article>
-                }
+            <div class="chat__transcript" data-chat-response @(Model.Messages.Count == 0 ? "hidden" : "")>
+                <div class="chat__history" data-chat-history role="region" aria-label="Messages" tabindex="0">
+                    @foreach (var message in Model.Messages)
+                    {
+                        <article class="chat__message chat__message--@message.Role">
+                            <p class="chat__message-role">@message.Role</p>
+                            <div class="chat__message-content markdown-content markdown-content--rendered">
+                                @Html.Raw(MarkdownRenderer.Render(message.Content))
+                            </div>
+                        </article>
+                    }
+                </div>
+            </div>
+            <div class="chat__empty">
+                <div class="chat__empty-content">
+                    <span class="novaris-mark chat__empty-mark" aria-hidden="true"></span>
+                    <h3>Start a conversation</h3>
+                    <p>Your messages and Novaris AI’s replies will appear here.</p>
+                </div>
             </div>
         </section>
     </div>

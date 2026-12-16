@@ -2,7 +2,7 @@
 
 Novaris AI is a local-first AI workspace built with ASP.NET Core MVC and [Ollama](https://ollama.com/). It provides a polished chat interface for coding, technical reasoning, analysis, documentation, and general-purpose assistance without sending prompts to a hosted AI provider.
 
-The app includes a navy, cyan, and gold Novaris interface with light and dark themes, a compass-inspired favicon, streaming responses, Markdown rendering, and persisted conversation history.
+The app uses the Novaris Software Style, with the circular network logo, Aurelius Light and Orbital Dark themes, and locally served Space Grotesk, Inter, and JetBrains Mono fonts.
 
 ## Features
 
@@ -11,7 +11,7 @@ The app includes a navy, cyan, and gold Novaris interface with light and dark th
 - Persists conversations and messages in a local SQLite database.
 - Renders model responses as sanitized Markdown with syntax highlighting.
 - Offers selectable models and purpose-specific assistant modes.
-- Provides light and dark themes; the selected theme is remembered in browser storage.
+- Follows the system color theme until the user chooses a theme, then remembers that choice in browser storage.
 - Uses a responsive ASP.NET Core MVC interface.
 
 ## Supported models
@@ -105,6 +105,8 @@ Documentation/        Project notes and setup guide
 At startup, the web app creates its SQLite database automatically at `NovarisAI.Web/Data/novaris.db`. This data stays on the local machine and is excluded from source control.
 
 ## Development
+
+The shared [Novaris theme tokens and SVG assets](NovarisAI.Web/wwwroot/novaris) come from the Novaris UI Starter Kit v1.0. Use those tokens in site components and verify visual changes in both themes at desktop and mobile sizes.
 
 Build the full solution:
 
