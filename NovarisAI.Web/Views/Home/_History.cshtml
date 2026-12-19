@@ -1,0 +1,31 @@
+@model ChatViewModel
+@{
+    var today = DateTime.Today;
+    var groups = new[] { "Today", "Yesterday", "Previous 7 days", "Older" };
+    var history = Model.History.ToLookup(chat => (today - chat.UpdatedUtc.ToLocalTime().Date).Days switch
+    {
+        <= 0 => 0,
+        1 => 1,
+        <= 7 => 2,
+        _ => 3
+    });
+}
+
+<div id="conversation-list" data-chat-url="@Url.Action("Index", "Home")">
+    <input type="search" class="chat-search" placeholder="Search chats" aria-label="Search chats" autocomplete="off" />
+    <nav class="recent-list" aria-label="Saved conversations">
+        @for (var index = 0; index < groups.Length; index++)
+        {
+            <section hidden="@(!history.Contains(index))">
+                <h2>@groups[index]</h2>
+                @foreach (var chat in history[index])
+                {
+                    <a asp-controller="Home" asp-action="Index" asp-route-conversationId="@chat.Id"
+                       data-chat-id="@chat.Id" aria-current="@(Model.ConversationId == chat.Id ? "page" : null)"
+                       title="@chat.Title">@chat.Title</a>
+                }
+            </section>
+        }
+        <p class="history-empty" role="status" hidden="@(Model.History.Count > 0)">No saved chats yet</p>
+    </nav>
+</div>

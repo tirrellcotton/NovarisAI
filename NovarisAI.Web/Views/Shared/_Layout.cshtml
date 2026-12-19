@@ -1,4 +1,4 @@
-﻿@{
+@{
     var supportedThemes = ThemeOptions.All;
 }
 <!DOCTYPE html>
@@ -35,30 +35,30 @@
     </script>
     <link rel="stylesheet" href="~/novaris/novaris.css" asp-append-version="true"/>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true"/>
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="site">
-<header class="site-header">
-    <div class="site-header__inner">
-        <a class="site-brand" asp-controller="Home" asp-action="Index">
-            <span class="novaris-mark site-brand__mark" aria-hidden="true"></span>
-            <span class="site-brand__name">Novaris <span class="site-brand__accent">AI</span></span>
-        </a>
-        <button type="button" class="theme-toggle" role="switch" aria-label="Dark theme"
-                aria-checked="false" title="Toggle color theme" data-theme-toggle>
-            <svg class="line-icon theme-toggle__sun" viewBox="0 0 24 24" aria-hidden="true">
-                <use href="@(Url.Content("~/novaris/icons.svg"))#nv-sun"/>
-            </svg>
-            <svg class="line-icon theme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true">
-                <use href="@(Url.Content("~/novaris/icons.svg"))#nv-moon"/>
-            </svg>
-        </button>
+@if (ViewData["Workspace"] is true)
+{
+    @RenderBody()
+}
+else
+{
+    <header class="site-header">
+        <div class="site-header__inner">
+            <a class="site-brand" asp-controller="Home" asp-action="Index">
+                <span class="novaris-mark site-brand__mark" aria-hidden="true"></span>
+                <span class="site-brand__name">Novaris <span class="site-brand__accent">AI</span></span>
+            </a>
+            <partial name="_ThemeToggle" />
+        </div>
+    </header>
+    <div class="site__content">
+        <main class="site__main">
+            @RenderBody()
+        </main>
     </div>
-</header>
-<div class="site__content">
-    <main class="site__main">
-        @RenderBody()
-    </main>
-</div>
+}
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.12.0/highlight.min.js"

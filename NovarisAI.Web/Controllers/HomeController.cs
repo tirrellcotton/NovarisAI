@@ -22,7 +22,8 @@ public class HomeController(
     [HttpGet]
     public async Task<IActionResult> Index(int? conversationId, CancellationToken cancellationToken)
     {
-        return View(await GetViewModelAsync(conversationId, cancellationToken));
+        var model = await GetViewModelAsync(conversationId, cancellationToken);
+        return await ChatViewAsync(model, cancellationToken);
     }
 
     /// <summary>
@@ -56,7 +57,7 @@ public class HomeController(
         if (!ModelState.IsValid)
         {
             model.Messages = await GetMessagesAsync(model.ConversationId, cancellationToken);
-            return View(model);
+            return await ChatViewAsync(model, cancellationToken);
         }
         
         Conversation? conversation = null;
@@ -101,7 +102,13 @@ public class HomeController(
             ? await GetMessagesAsync(model.ConversationId, cancellationToken)
             : ToViewModels(conversation.Messages);
 
-        return View(model);
+        return await ChatViewAsync(model, cancellationToken);
+    }
+
+    private async Task<ViewResult> ChatViewAsync(ChatViewModel model, CancellationToken cancellationToken)
+    {
+        model.History = await conversationManager.ListConversationsAsync(cancellationToken);
+        return View("Index", model);
     }
 
     /// <summary>

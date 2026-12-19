@@ -14,6 +14,16 @@ The app uses the Novaris Software Style, with the circular network logo, Aureliu
 - Follows the system color theme until the user chooses a theme, then remembers that choice in browser storage.
 - Uses a responsive ASP.NET Core MVC interface.
 
+## Hybrid workspace
+
+Chat opens with a searchable sidebar of saved conversations, grouped by date. The first 80 characters of the first user prompt form the searchable title. Use **New chat** to start a separate conversation. The trash button clears the current conversation.
+
+- **Chat** keeps the transcript and composer together. Choose a model in the header and an assistant mode beside the send button.
+- **Split view** follows the latest completed reply. Select **Open in workspace** on a particular reply to keep it in view during follow-up questions.
+- **Expanded** gives the response the full width of the main area. **Escape** returns to chat. At widths up to 900 px the panel and transcript occupy the same space, so switch between them using the header.
+
+The workspace displays sanitized Markdown and supports copying or inspecting the source. **Show chart** is available for simple two-column tables with 2–20 rows of nonnegative quantities in the same unit and at least one positive value. **Show table** restores the original data.
+
 ## Supported models
 
 The model selector currently supports these Ollama model tags. Install the models you plan to use before starting a conversation.
@@ -115,6 +125,15 @@ Build the full solution:
 ```bash
 dotnet build NovarisAI.sln
 ```
+
+Run the TypeScript check and client tests from `NovarisAI.Web` with the project's development dependencies available.
+
+```bash
+npm run typecheck
+npm run test:client
+```
+
+After building, run `node NovarisAI.Web/tests/workspace.playwright.cjs` from the repository root. The smoke test uses an existing Playwright installation and Chromium. Set `PLAYWRIGHT_MODULE` and `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` if they are outside the default search paths. Set `NOVARIS_VERIFY_ASSEMBLY` for a custom web DLL location. The test launches the MVC app with a temporary SQLite database via `Novaris__DataDirectory`, simulates Ollama on loopback and saves screenshots under `.artifacts/HybridQA`.
 
 Run the application with hot reload:
 

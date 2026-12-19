@@ -4,6 +4,8 @@ namespace NovarisAI.Core.Interfaces;
 
 public interface IConversationManager
 {
+    Task<IReadOnlyList<ConversationSummary>> ListConversationsAsync(CancellationToken cancellationToken);
+
     Task<Conversation?> GetConversationAsync(int conversationId, CancellationToken cancellationToken);
 
     Conversation CreateConversation();

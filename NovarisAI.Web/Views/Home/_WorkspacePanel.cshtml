@@ -1,0 +1,47 @@
+<section class="workspace-panel" aria-label="Response workspace" hidden>
+    <div class="workspace-panel__tools">
+        <button type="button" data-panel-source disabled>
+            <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <use href="@(Url.Content("~/novaris/icons.svg"))#nv-code"/>
+            </svg>
+            <span>Source</span>
+        </button>
+        <button type="button" data-panel-copy disabled title="Copy Markdown" aria-label="Copy Markdown">
+            <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="8" y="8" width="13" height="13" rx="2"/>
+                <path d="M15 5V3H3v12h2"/>
+            </svg>
+        </button>
+        <button type="button" data-panel-expand title="Expand workspace" aria-label="Expand workspace">
+            <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>
+            </svg>
+        </button>
+        <button type="button" data-panel-close title="Return to chat" aria-label="Return to chat">
+            <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 6 12 12M6 18 18 6"/>
+            </svg>
+        </button>
+    </div>
+    <div class="workspace-panel__body" tabindex="0" role="region" aria-label="Selected response">
+        <div data-panel-empty>
+            <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <use href="@(Url.Content("~/novaris/icons.svg"))#nv-audit"/>
+            </svg>
+            <h2>Response workspace</h2>
+            <p>Send a prompt in chat to preview the reply here. Choose “Open in workspace” on a reply to keep it in view.</p>
+        </div>
+        <div data-panel-preview class="markdown-content markdown-content--rendered" hidden></div>
+        <pre data-panel-raw hidden></pre>
+    </div>
+    <div class="workspace-panel__status" role="status"></div>
+</section>
+<template id="open-workspace">
+    <button type="button" class="open-workspace">
+        <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2"/>
+            <path d="M12 4v16"/>
+        </svg>
+        Open in workspace
+    </button>
+</template>

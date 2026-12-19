@@ -1,3 +1,6 @@
+import { initializeWorkspaceShell } from "./modules/workspace-shell.js";
+import { initializeConversationList } from "./modules/conversation-list.js";
+import { initializeWorkspacePanel } from "./modules/workspace-panel.js";
 import { whenDocumentReady } from "./modules/dom.js";
 import { initializeChatRequestState } from "./modules/chat-request.js";
 const themeStorageKey = "novaris-theme";
@@ -10,6 +13,9 @@ const presetModels = new Map([
 ]);
 whenDocumentReady(() => {
     initializeThemeToggle();
+    initializeWorkspaceShell();
+    initializeConversationList();
+    initializeWorkspacePanel();
     initializeSyntaxHighlighting();
     initializePresetModelSelection();
     initializeChatRequestState(highlightCodeBlocks);
@@ -46,7 +52,7 @@ function watchSystemTheme(root, toggle) {
 }
 function initializePresetModelSelection() {
     const form = document.querySelector("[data-chat-request-form]");
-    const model = form?.querySelector("[data-chat-model]");
+    const model = document.querySelector("[data-chat-model]");
     const preset = form?.querySelector("[data-chat-preset]");
     if (model === undefined || model === null || preset === undefined || preset === null) {
         return;
