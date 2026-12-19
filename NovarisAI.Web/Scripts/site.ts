@@ -15,17 +15,16 @@ declare global {
 const themeStorageKey = "novaris-theme";
 const fallbackTheme = "light";
 const supportedThemes = readSupportedThemes();
-const phi4Model = "phi4";
-const phi4Presets = new Set([
-    "Math",
-    "AnalyticalReasoning",
-    "TechnicalProblemSolving"
+const presetModels = new Map([
+    ["Math", "phi4-mini-reasoning:3.8b"],
+    ["AnalyticalReasoning", "phi4"],
+    ["TechnicalProblemSolving", "phi4"]
 ]);
 
 whenDocumentReady(() => {
     initializeThemeToggle();
     initializeSyntaxHighlighting();
-    initializePhi4PresetSelection();
+    initializePresetModelSelection();
     initializeChatRequestState(highlightCodeBlocks);
 });
 
@@ -66,7 +65,7 @@ function watchSystemTheme(root: HTMLElement, toggle: HTMLButtonElement): void {
     });
 }
 
-function initializePhi4PresetSelection(): void {
+function initializePresetModelSelection(): void {
     const form = document.querySelector<HTMLFormElement>("[data-chat-request-form]");
     const model = form?.querySelector<HTMLSelectElement>("[data-chat-model]");
     const preset = form?.querySelector<HTMLSelectElement>("[data-chat-preset]");
@@ -76,8 +75,9 @@ function initializePhi4PresetSelection(): void {
     }
 
     preset.addEventListener("change", () => {
-        if (phi4Presets.has(preset.value)) {
-            model.value = phi4Model;
+        const presetModel = presetModels.get(preset.value);
+        if (presetModel !== undefined) {
+            model.value = presetModel;
         }
     });
 }

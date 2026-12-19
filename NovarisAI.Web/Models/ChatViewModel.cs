@@ -11,7 +11,7 @@ public class ChatViewModel
 
     [Required]
     [Display(Name = "Model")]
-    public string SelectedModel { get; set; } = "gemma3:12b";
+    public string SelectedModel { get; set; } = ChatModelOptions.DefaultModel;
 
     [Display(Name = "Assistant mode")]
     public NovarisAI.Core.Models.PromptPreset PromptPreset { get; set; } =
