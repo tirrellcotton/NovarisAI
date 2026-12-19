@@ -38,6 +38,11 @@ function updateKeyboardHint(hint: HTMLElement, enterToSend: boolean): void {
         : "Enter for a new line · Ctrl+Enter to send";
 }
 
+/** Allow an empty composer only when the server identified an unanswered prompt. */
+export function hasPrompt(form: HTMLFormElement, prompt: HTMLTextAreaElement): boolean {
+    return Boolean(prompt.value.trim() || form.querySelector<HTMLInputElement>("[data-pending-message]")?.value);
+}
+
 /** Submits an eligible prompt when a send shortcut is pressed. */
 function submitPromptFromKeyboard(
     event: KeyboardEvent,
@@ -50,7 +55,7 @@ function submitPromptFromKeyboard(
     }
 
     event.preventDefault();
-    if (event.repeat || submitButton.disabled || prompt.value.trim().length === 0) {
+    if (event.repeat || submitButton.disabled || !hasPrompt(form, prompt)) {
         return;
     }
 

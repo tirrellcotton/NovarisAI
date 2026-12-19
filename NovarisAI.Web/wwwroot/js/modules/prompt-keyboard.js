@@ -28,13 +28,17 @@ function updateKeyboardHint(hint, enterToSend) {
         ? "Enter to send · Shift+Enter for a new line"
         : "Enter for a new line · Ctrl+Enter to send";
 }
+/** Allow an empty composer only when the server identified an unanswered prompt. */
+export function hasPrompt(form, prompt) {
+    return Boolean(prompt.value.trim() || form.querySelector("[data-pending-message]")?.value);
+}
 /** Submits an eligible prompt when a send shortcut is pressed. */
 function submitPromptFromKeyboard(event, enterToSend, form, prompt, submitButton) {
     if (!shouldSendPrompt(event, enterToSend)) {
         return;
     }
     event.preventDefault();
-    if (event.repeat || submitButton.disabled || prompt.value.trim().length === 0) {
+    if (event.repeat || submitButton.disabled || !hasPrompt(form, prompt)) {
         return;
     }
     form.requestSubmit(submitButton);

@@ -5,26 +5,29 @@
         <select asp-for="SelectedModel" aria-label="Model" data-chat-model form="chat-form">
             @foreach (var option in ChatModelOptions.All)
             {
-                <option value="@option.Value">@option.Name</option>
+                <option value="@option.Value" data-thinking="@(ChatModelOptions.SupportsThinking(option.Value) ? "true" : null)">@option.Name</option>
             }
         </select>
     </div>
     <nav class="layout-options" aria-label="Workspace layout">
-        <button type="button" data-view="chat" aria-pressed="true">
+        <button type="button" data-view="chat" aria-describedby="tip-chat" aria-label="Chat" aria-pressed="true">
             <svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4z"/></svg>
             Chat
+            <span role="tooltip" id="tip-chat">Read the conversation and send prompts.</span>
         </button>
-        <button type="button" data-view="split" aria-pressed="false">
+        <button type="button" data-view="split" aria-describedby="tip-split" aria-label="Split View" aria-pressed="false">
             <svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
-            Split view
+            Split View
+            <span role="tooltip" id="tip-split">Follow the latest reply or keep one open while you chat.</span>
         </button>
-        <button type="button" data-view="expanded" aria-pressed="false">
+        <button type="button" data-view="expanded" aria-describedby="tip-expanded" aria-label="Workspace" aria-pressed="false">
             <svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6"/></svg>
-            Expanded
+            Workspace
+            <span role="tooltip" id="tip-expanded">Read the selected reply at full width.</span>
         </button>
     </nav>
     <div class="header-actions">
-        <form asp-action="ClearHistory" asp-controller="Home" method="post" data-chat-clear-form>
+        <form asp-action="ClearHistory" asp-controller="Home" method="post" id="clear-chat" data-chat-clear-form>
             <input type="hidden" name="conversationId" value="@Model.ConversationId" />
             <button type="submit" class="clear" data-chat-clear aria-label="Clear history" title="Clear history">
                 <svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24">

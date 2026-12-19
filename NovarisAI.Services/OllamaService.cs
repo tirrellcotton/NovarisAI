@@ -16,11 +16,12 @@ public sealed class OllamaService(
         IReadOnlyCollection<OllamaMessage> messages,
         string model,
         PromptPreset promptPreset,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool? think = null)
     {
         using var response = await httpClient.PostAsJsonAsync(
             "api/chat",
-            CreateRequest(messages, model, promptPreset, stream: false),
+            CreateRequest(messages, model, promptPreset, think, stream: false),
             cancellationToken);
 
         EnsureSuccess(response);
@@ -35,11 +36,12 @@ public sealed class OllamaService(
         IReadOnlyCollection<OllamaMessage> messages,
         string model,
         PromptPreset promptPreset,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default,
+        bool? think = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "api/chat")
         {
-            Content = JsonContent.Create(CreateRequest(messages, model, promptPreset, stream: true))
+            Content = JsonContent.Create(CreateRequest(messages, model, promptPreset, think, stream: true))
         };
 
         using var response = await httpClient.SendAsync(
@@ -72,12 +74,14 @@ public sealed class OllamaService(
         IReadOnlyCollection<OllamaMessage> messages,
         string model,
         PromptPreset promptPreset,
+        bool? think,
         bool stream)
     {
         return new OllamaChatRequest
         {
             Model = model,
             Stream = stream,
+            Think = think,
             Options = new OllamaGenerationOptions
             {
                 Temperature = GetDefaultTemperature(promptPreset)
