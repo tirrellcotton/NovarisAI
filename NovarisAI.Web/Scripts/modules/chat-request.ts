@@ -133,7 +133,7 @@ class ChatRequestController {
 
         message.className = `chat__message chat__message--${role}`;
         roleLabel.className = "chat__message-role";
-        roleLabel.textContent = role;
+        roleLabel.textContent = role === "assistant" ? "Novaris AI" : role;
         messageContent.className = "chat__message-content markdown-content";
         messageContent.textContent = content;
 
@@ -168,6 +168,7 @@ class ChatRequestController {
                 return;
             }
 
+            messageContent.dataset.source = markdown;
             this.applyRenderedMarkdown(messageContent, await response.text());
         } catch {
             // Keep the plain text when rendering fails or the request is stopped.
@@ -272,7 +273,13 @@ class ChatRequestController {
             }
         });
 
-        this.updateConversationLocation(response.headers.get("X-Conversation-Id"));
+        const id = response.headers.get("X-Conversation-Id");
+        this.updateConversationLocation(id);
+        if (id) {
+            document.dispatchEvent(new CustomEvent("novaris:conversation", {
+                detail: { id, prompt: requestBody.get("Prompt") }
+            }));
+        }
 
         if (!response.ok) {
             const message = await response.text();
@@ -356,7 +363,9 @@ class ChatRequestController {
         const { history, responsePanel, requestStatus, prompt } = this.elements;
         history.replaceChildren();
         responsePanel.hidden = true;
+        const id = this.elements.conversationId.value;
         this.updateConversationLocation("");
+        document.dispatchEvent(new CustomEvent("novaris:cleared", { detail: { id } }));
         requestStatus.textContent = "Conversation history cleared.";
         prompt.focus();
     }

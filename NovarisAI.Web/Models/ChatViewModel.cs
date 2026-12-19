@@ -1,4 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using NovarisAI.Core.Models;
 
 namespace NovarisAI.Web.Models;
 
@@ -8,6 +10,9 @@ namespace NovarisAI.Web.Models;
 public class ChatViewModel
 {
     public int? ConversationId { get; set; }
+
+    [BindNever]
+    public IReadOnlyList<ConversationSummary> History { get; set; } = [];
 
     [Required]
     [Display(Name = "Model")]

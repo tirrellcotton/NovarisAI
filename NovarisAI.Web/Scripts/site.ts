@@ -1,3 +1,6 @@
+import { initializeWorkspaceShell } from "./modules/workspace-shell.js";
+import { initializeConversationList } from "./modules/conversation-list.js";
+import { initializeWorkspacePanel } from "./modules/workspace-panel.js";
 import { whenDocumentReady } from "./modules/dom.js";
 import { initializeChatRequestState } from "./modules/chat-request.js";
 
@@ -23,6 +26,9 @@ const presetModels = new Map([
 
 whenDocumentReady(() => {
     initializeThemeToggle();
+    initializeWorkspaceShell();
+    initializeConversationList();
+    initializeWorkspacePanel();
     initializeSyntaxHighlighting();
     initializePresetModelSelection();
     initializeChatRequestState(highlightCodeBlocks);
@@ -67,7 +73,7 @@ function watchSystemTheme(root: HTMLElement, toggle: HTMLButtonElement): void {
 
 function initializePresetModelSelection(): void {
     const form = document.querySelector<HTMLFormElement>("[data-chat-request-form]");
-    const model = form?.querySelector<HTMLSelectElement>("[data-chat-model]");
+    const model = document.querySelector<HTMLSelectElement>("[data-chat-model]");
     const preset = form?.querySelector<HTMLSelectElement>("[data-chat-preset]");
 
     if (model === undefined || model === null || preset === undefined || preset === null) {

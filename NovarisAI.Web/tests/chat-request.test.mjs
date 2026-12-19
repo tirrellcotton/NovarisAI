@@ -84,7 +84,9 @@ function setup(t, { optionalControls = true, missingSelector } = {}) {
         location: { href: "https://example.com/chat?model=phi4" },
         history: { replaceState: (_, __, url) => locations.push(url) }
     });
+    const events = new EventTarget();
     setGlobal(t, "document", {
+        dispatchEvent: event => events.dispatchEvent(event),
         querySelector: selector => documentElements.get(selector) ?? null, createElement: element
     });
     setGlobal(t, "MutationObserver", class { observe() {} });
@@ -103,7 +105,7 @@ function setup(t, { optionalControls = true, missingSelector } = {}) {
     const dispatch = (target, name) => target.events[name]({ preventDefault() {} });
     return {
         form, submit, stop, status, submitStatus, panel, history, errors, conversation,
-        prompt, clearForm, clearButton, locations, highlighted, windowEvents,
+        prompt, clearForm, clearButton, locations, highlighted, windowEvents, events,
         send: () => dispatch(form, "submit"),
         clear: () => dispatch(clearForm, "submit"),
         stopRequest: () => dispatch(stop, "click"),
