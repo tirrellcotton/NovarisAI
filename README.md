@@ -22,8 +22,9 @@ The model selector currently supports these Ollama model tags. Install the model
 | --- | --- | --- |
 | Qwen Coder 7B | `qwen2.5-coder:7b` | Fast, lightweight coding questions and snippets. |
 | Qwen Coder 14B | `qwen2.5-coder:14b` | More involved implementation, debugging, and code reasoning. |
-| Gemma 3 12B | `gemma3:12b` | General assistance, explanations, drafts, and summaries. |
+| Gemma 4 E2B | `gemma4:e2b` | Everyday questions, explanations, drafting, and summaries. This is the default model. |
 | Phi-4 | `phi4` | Math, analysis, logic, and technical problem solving. |
+| Phi-4 mini Reasoning | `phi4-mini-reasoning:3.8b` | Lightweight reasoning for multi-step math and logic problems. |
 
 ## Assistant modes
 
@@ -38,7 +39,7 @@ Assistant modes add a focused system prompt to the selected model. The available
 - SQL
 - Front End Developer
 - Documentation
-- Math (Phi-4)
+- Math (Phi-4 mini Reasoning)
 - Analytical Reasoning (Phi-4)
 - Technical Problem Solving (Phi-4)
 
@@ -67,8 +68,9 @@ Assistant modes add a focused system prompt to the selected model. The available
    ```bash
    ollama pull qwen2.5-coder:7b
    ollama pull qwen2.5-coder:14b
-   ollama pull gemma3:12b
+   ollama pull gemma4:e2b
    ollama pull phi4
+   ollama pull phi4-mini-reasoning:3.8b
    ```
 
 4. Restore and run the web application:

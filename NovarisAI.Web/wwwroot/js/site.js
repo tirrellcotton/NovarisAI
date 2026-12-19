@@ -3,16 +3,15 @@ import { initializeChatRequestState } from "./modules/chat-request.js";
 const themeStorageKey = "novaris-theme";
 const fallbackTheme = "light";
 const supportedThemes = readSupportedThemes();
-const phi4Model = "phi4";
-const phi4Presets = new Set([
-    "Math",
-    "AnalyticalReasoning",
-    "TechnicalProblemSolving"
+const presetModels = new Map([
+    ["Math", "phi4-mini-reasoning:3.8b"],
+    ["AnalyticalReasoning", "phi4"],
+    ["TechnicalProblemSolving", "phi4"]
 ]);
 whenDocumentReady(() => {
     initializeThemeToggle();
     initializeSyntaxHighlighting();
-    initializePhi4PresetSelection();
+    initializePresetModelSelection();
     initializeChatRequestState(highlightCodeBlocks);
 });
 window.addEventListener("novaris-highlight-ready", initializeSyntaxHighlighting);
@@ -45,7 +44,7 @@ function watchSystemTheme(root, toggle) {
         }
     });
 }
-function initializePhi4PresetSelection() {
+function initializePresetModelSelection() {
     const form = document.querySelector("[data-chat-request-form]");
     const model = form?.querySelector("[data-chat-model]");
     const preset = form?.querySelector("[data-chat-preset]");
@@ -53,8 +52,9 @@ function initializePhi4PresetSelection() {
         return;
     }
     preset.addEventListener("change", () => {
-        if (phi4Presets.has(preset.value)) {
-            model.value = phi4Model;
+        const presetModel = presetModels.get(preset.value);
+        if (presetModel !== undefined) {
+            model.value = presetModel;
         }
     });
 }

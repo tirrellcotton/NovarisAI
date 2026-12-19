@@ -277,8 +277,29 @@ a {
   color: var(--nv-text);
 }
 
+.chat__select-wrap {
+  display: grid;
+  position: relative;
+}
+
+.chat__select-wrap::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--nv-space-4);
+  width: var(--nv-space-2);
+  height: var(--nv-space-2);
+  border: solid var(--nv-text);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-75%) rotate(45deg);
+  pointer-events: none;
+}
+
 .chat__select {
+  appearance: none;
+  padding-inline-end: var(--nv-space-8);
   font-size: 0.875rem;
+  text-overflow: ellipsis;
 }
 
 .chat__textarea {
