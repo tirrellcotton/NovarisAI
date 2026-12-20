@@ -1,3 +1,4 @@
+@using NovarisAI.Services
 @model NovarisAI.Web.Models.ChatViewModel
 <form id="chat-form" class="chat__form" asp-action="Index" asp-controller="Home" method="post"
       data-chat-request-form data-stream-url="@Url.Action("Stream", "Home")"
@@ -5,7 +6,6 @@
     <input asp-for="ConversationId" type="hidden" data-chat-conversation-id />
     <input asp-for="PendingMessageId" type="hidden" data-pending-message />
     <div asp-validation-summary="ModelOnly" class="chat__validation chat__validation--summary"></div>
-    <span asp-validation-for="SelectedModel" class="chat__validation"></span>
     <span asp-validation-for="PromptPreset" class="chat__validation"></span>
     <span asp-validation-for="Prompt" class="chat__validation"></span>
     <p class="chat__request-status" role="status" data-chat-request-status></p>
@@ -15,31 +15,26 @@
         <textarea asp-for="Prompt" class="chat__textarea" rows="2" aria-label="Prompt"
                   aria-describedby="prompt-keyboard-hint" placeholder="Message Novaris AI…"></textarea>
         <div class="composer-tools">
-            <svg class="line-icon" aria-hidden="true"><use href="@(Url.Content("~/novaris/icons.svg"))#nv-terminal"/></svg>
             <select asp-for="PromptPreset" aria-label="Assistant mode" data-chat-preset>
-                @foreach (var preset in PromptPresetOptions.All)
+                @foreach (var group in AssistantCatalog.All.GroupBy(mode => mode.Category))
                 {
-                    var label = preset switch
-                    {
-                        NovarisAI.Core.Models.PromptPreset.General => "General",
-                        NovarisAI.Core.Models.PromptPreset.CSharpDeveloper => ".NET Developer",
-                        NovarisAI.Core.Models.PromptPreset.Frontend => "Front End Developer",
-                        NovarisAI.Core.Models.PromptPreset.PythonDeveloper => "Python Developer",
-                        NovarisAI.Core.Models.PromptPreset.CodeReview => "Code Review",
-                        NovarisAI.Core.Models.PromptPreset.UnitTests => "Unit Tests",
-                        NovarisAI.Core.Models.PromptPreset.SoftwareArchitecture => "Software Architecture",
-                        NovarisAI.Core.Models.PromptPreset.SQL => "Databases",
-                        NovarisAI.Core.Models.PromptPreset.Documentation => "Documentation",
-                        NovarisAI.Core.Models.PromptPreset.Math => "Math",
-                        NovarisAI.Core.Models.PromptPreset.AnalyticalReasoning => "Analytical Reasoning",
-                        NovarisAI.Core.Models.PromptPreset.TechnicalProblemSolving => "Technical Problem Solving",
-                        _ => preset.ToString()
-                    };
-
-                    var defaultModel = ChatModelOptions.DefaultFor(preset);
-                    <option value="@preset" data-default-model="@defaultModel.Value">@label (@defaultModel.Name)</option>
+                    <optgroup label="@group.Key">
+                        @foreach (var mode in group)
+                        {
+                            var defaultModel = ChatModelOptions.DefaultFor(mode.Preset);
+                            <option value="@mode.Preset" data-name="@mode.Name" data-model-name="@defaultModel.Name"
+                                    data-thinking="@(ChatModelOptions.SupportsThinking(mode.Model) ? "true" : null)"
+                                    data-suggestion="@mode.SuggestedPrompt">@mode.Name (@defaultModel.Name)</option>
+                        }
+                    </optgroup>
                 }
             </select>
+            <button type="button" class="mode-trigger" aria-haspopup="dialog" aria-controls="assistant-picker" hidden>
+                <svg class="line-icon" aria-hidden="true"><use href="@(Url.Content("~/novaris/icons.svg"))#nv-dashboard"/></svg>
+                <span class="sr-only">Assistant mode</span>
+                <span data-mode-label></span>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
             <div class="chat__prompt-options" data-chat-prompt-options hidden>
                 <div class="reasoning-option" data-reasoning hidden>
                     <label>

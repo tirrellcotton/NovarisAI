@@ -1,3 +1,4 @@
+import { initializeAssistantPicker } from "./modules/assistant-picker.js";
 import { initializeWorkspaceShell } from "./modules/workspace-shell.js";
 import { initializeConversationList } from "./modules/conversation-list.js";
 import { initializeWorkspacePanel } from "./modules/workspace-panel.js";
@@ -12,7 +13,8 @@ whenDocumentReady(() => {
     initializeConversationList();
     initializeWorkspacePanel();
     initializeSyntaxHighlighting();
-    initializePresetModelSelection();
+    initializeAssistantModel();
+    initializeAssistantPicker();
     initializeChatRequestState(highlightCodeBlocks);
 });
 window.addEventListener("novaris-highlight-ready", initializeSyntaxHighlighting);
@@ -45,30 +47,19 @@ function watchSystemTheme(root, toggle) {
         }
     });
 }
-function initializePresetModelSelection() {
-    const form = document.querySelector("[data-chat-request-form]");
-    const model = document.querySelector("[data-chat-model]");
-    const preset = form?.querySelector("[data-chat-preset]");
-    if (!model || !preset)
-        return;
-    initializeReasoningOption(model);
-    preset.addEventListener("change", /** Apply defaults only when switching modes so manual choices survive. */ () => {
-        const defaultModel = preset.selectedOptions[0]?.dataset.defaultModel;
-        if (!defaultModel)
-            return;
-        model.value = defaultModel;
-        model.dispatchEvent(new Event("change"));
-    });
-}
-/** Keep the user's choice across model changes on this page. */
-function initializeReasoningOption(model) {
+/** Display the server-assigned model and retain the reasoning preference across assistants. */
+function initializeAssistantModel() {
+    const preset = document.querySelector("[data-chat-preset]");
+    const model = document.querySelector("[data-active-model]");
     const option = document.querySelector("[data-reasoning]");
-    if (!option)
+    if (!preset || !model || !option)
         return;
     const refresh = () => {
-        option.hidden = model.selectedOptions[0]?.dataset.thinking !== "true";
+        const assistant = preset.selectedOptions[0];
+        model.textContent = assistant?.dataset.modelName ?? "";
+        option.hidden = assistant?.dataset.thinking !== "true";
     };
-    model.addEventListener("change", refresh);
+    preset.addEventListener("change", refresh);
     refresh();
     option.addEventListener("mouseenter", () => delete option.dataset.dismissed);
     option.addEventListener("focusin", () => delete option.dataset.dismissed);
