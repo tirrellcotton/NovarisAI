@@ -1,4 +1,4 @@
-import { initializePromptKeyboard } from "./prompt-keyboard.js";
+import { hasPrompt, initializePromptKeyboard } from "./prompt-keyboard.js";
 import { initializeHistoryScroll } from "./history-scroll.js";
 /** Initializes chat requests when the page contains all required chat elements. */
 export function initializeChatRequestState(highlightCodeBlocks) {
@@ -193,23 +193,32 @@ class ChatRequestController {
         submitButton.classList.add("chat__submit--loading");
         submitStatus.hidden = false;
     }
-    /** Captures the submitted form and adds user and assistant messages to history. */
+    clearPendingMessage() {
+        const pending = this.elements.form.querySelector("[data-pending-message]");
+        if (pending)
+            pending.value = "";
+    }
+    /** Reuse the saved user message when the composer is empty. */
     prepareMessages() {
         const { form, responsePanel, prompt } = this.elements;
         responsePanel.hidden = false;
         const promptContent = prompt.value;
-        const userMessageContent = this.appendMessage("user", promptContent);
+        if (promptContent.trim()) {
+            this.clearPendingMessage();
+            const userMessageContent = this.appendMessage("user", promptContent);
+            void this.renderMarkdown(userMessageContent, promptContent);
+        }
         const responseContent = this.appendMessage("assistant", "");
         this.followLatestMessage();
         const requestBody = new FormData(form);
         prompt.value = "";
-        void this.renderMarkdown(userMessageContent, promptContent);
         return { promptContent, responseContent, requestBody };
     }
     /** Coordinates fetching, streaming, and final rendering of a chat response. */
     async sendRequest(requestBody, responseContent, controller) {
         const response = await this.fetchChatResponse(requestBody, controller.signal);
         await readChatResponse(response, responseContent, /** Hides the waiting indicator. */ () => this.markResponseStarted(), controller.signal);
+        this.clearPendingMessage();
         await this.finishResponse(responseContent, controller.signal);
     }
     /** Posts the chat form and validates the server's response. */
@@ -269,13 +278,19 @@ class ChatRequestController {
         if (submitButton.disabled || !clearHistoryForm || !clearHistoryButton) {
             return;
         }
+        const target = event.submitter?.dataset.deleteChat;
+        if (target !== undefined && target !== event.submitter?.closest(".history-row")?.querySelector("a")?.dataset.chatId)
+            return;
+        const id = target ?? this.elements.conversationId.value;
         submitButton.disabled = true;
         clearHistoryButton.disabled = true;
         clearHistoryForm.setAttribute("aria-busy", "true");
         this.clearError();
         try {
-            await this.deleteConversationHistory(clearHistoryForm);
-            this.resetConversation();
+            await this.deleteConversationHistory(clearHistoryForm, id);
+            if (id === this.elements.conversationId.value)
+                this.resetConversation();
+            document.dispatchEvent(new CustomEvent("novaris:cleared", { detail: { id } }));
         }
         catch (error) {
             this.showError(error instanceof Error ? error.message : "Unable to clear conversation history.");
@@ -285,10 +300,10 @@ class ChatRequestController {
             this.resetRequestState();
         }
     }
-    /** Requests deletion of the current conversation's saved history. */
-    async deleteConversationHistory(form) {
+    /** Deletes the selected chat using the existing anti-forgery form. */
+    async deleteConversationHistory(form, id) {
         const requestBody = new FormData(form);
-        requestBody.set("conversationId", this.elements.conversationId.value);
+        requestBody.set("conversationId", id);
         const response = await fetch(form.action, { method: "POST", body: requestBody });
         if (!response.ok) {
             throw new Error("Unable to clear conversation history. Please try again.");
@@ -297,11 +312,10 @@ class ChatRequestController {
     /** Clears displayed messages and resets the conversation selection and status. */
     resetConversation() {
         const { history, responsePanel, requestStatus, prompt } = this.elements;
+        this.clearPendingMessage();
         history.replaceChildren();
         responsePanel.hidden = true;
-        const id = this.elements.conversationId.value;
         this.updateConversationLocation("");
-        document.dispatchEvent(new CustomEvent("novaris:cleared", { detail: { id } }));
         requestStatus.textContent = "Conversation history cleared.";
         prompt.focus();
     }
@@ -313,10 +327,10 @@ class ChatRequestController {
         }
         await this.executeSubmission();
     }
-    /** Checks that the prompt is nonblank, valid, and ready for submission. */
+    /** Checks for a new or pending prompt and a ready form. */
     canSubmit() {
         const { form, submitButton, prompt } = this.elements;
-        return prompt.value.trim().length > 0 && form.checkValidity() && !submitButton.disabled;
+        return hasPrompt(form, prompt) && form.checkValidity() && !submitButton.disabled;
     }
     /** Runs a prepared chat submission and restores controls after success or failure. */
     async executeSubmission() {

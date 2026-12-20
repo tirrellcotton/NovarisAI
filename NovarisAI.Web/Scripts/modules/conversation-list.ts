@@ -11,6 +11,7 @@ export function initializeConversationList(): void {
     const empty = root?.querySelector<HTMLElement>(".history-empty");
     if (!root || !search || !today || !empty) return;
 
+    root.querySelectorAll<HTMLAnchorElement>("a[data-chat-id]").forEach(createRow);
     const refresh = () => filterConversations(root, search.value, empty);
     search.addEventListener("input", refresh);
     document.addEventListener("novaris:conversation", /** Keep the first prompt when adding follow-ups. */ event => {
@@ -19,15 +20,36 @@ export function initializeConversationList(): void {
         const link = findLink(root, detail.id) ?? createLink(root, detail);
         root.querySelector("[aria-current]")?.removeAttribute("aria-current");
         link.setAttribute("aria-current", "page");
-        today.after(link);
+        today.after(link.closest(".history-row") ?? createRow(link));
         refresh();
     });
     document.addEventListener("novaris:cleared", /** Remove only the conversation deleted by the server. */ event => {
         const { id } = (event as CustomEvent<{ id: string }>).detail;
-        if (validId(id)) findLink(root, id)?.remove();
+        if (!validId(id)) return;
+        const row = findLink(root, id)?.closest(".history-row");
+        if (row?.contains(document.activeElement)) search.focus();
+        row?.remove();
         refresh();
     });
     refresh();
+}
+
+/** Give saved and newly streamed chats the same independent link and delete action. */
+function createRow(link: HTMLAnchorElement): HTMLElement {
+    const row = document.createElement("div");
+    link.replaceWith(row);
+    row.className = "history-row";
+    const button = document.createElement("button");
+    button.type = "submit";
+    button.className = "clear history-delete";
+    button.setAttribute("form", "clear-chat");
+    button.dataset.deleteChat = link.dataset.chatId;
+    button.title = "Delete chat";
+    button.setAttribute("aria-label", "Delete chat: " + link.title);
+    const icon = document.querySelector("[data-chat-clear] svg");
+    if (icon) button.append(icon.cloneNode(true));
+    row.append(link, button);
+    return row;
 }
 
 function validId(id: string): boolean {

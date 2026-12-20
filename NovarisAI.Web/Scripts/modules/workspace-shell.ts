@@ -38,18 +38,16 @@ export function initializeWorkspaceShell(): void {
     initializeStarters();
 }
 
-/** Offer a starting point without overwriting a draft or sending it. */
+/** Replace the draft and reapply the starter's mode on every click without sending. */
 function initializeStarters(): void {
     const prompt = document.querySelector<HTMLTextAreaElement>("[name=Prompt]");
     const mode = document.querySelector<HTMLSelectElement>("[data-chat-preset]");
     if (!prompt || !mode) return;
     for (const starter of document.querySelectorAll<HTMLButtonElement>("[data-starter]")) {
         starter.addEventListener("click", () => {
-            if (!prompt.value.trim()) {
-                prompt.value = starter.dataset.starter ?? "";
-                mode.value = starter.dataset.preset ?? "General";
-                mode.dispatchEvent(new Event("change"));
-            }
+            prompt.value = starter.dataset.starter ?? "";
+            mode.value = starter.dataset.preset ?? "General";
+            mode.dispatchEvent(new Event("change"));
             prompt.focus();
         });
     }

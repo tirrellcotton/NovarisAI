@@ -32,7 +32,12 @@ class ResponsePanel {
     /** Wires the toolbar, keyboard dismissal and the initial conversation. */
     initialize() {
         for (const control of this.controls) {
-            control.addEventListener("click", () => this.setView(control.dataset.view));
+            control.addEventListener("mouseenter", () => delete control.dataset.dismissed);
+            control.addEventListener("focus", () => delete control.dataset.dismissed);
+            control.addEventListener("click", () => {
+                control.dataset.dismissed = "";
+                this.setView(control.dataset.view);
+            });
         }
         this.element("[data-panel-close]").addEventListener("click", () => this.close());
         this.element("[data-panel-expand]").addEventListener("click", () => {
@@ -44,7 +49,13 @@ class ResponsePanel {
             this.render();
         });
         document.addEventListener("keydown", event => {
-            if (event.key === "Escape" && !event.defaultPrevented && !this.panel.hidden)
+            if (event.key !== "Escape" || event.defaultPrevented)
+                return;
+            // Dismiss visible hints before closing the workspace underneath them.
+            const hints = [...this.controls].filter(button => button.matches(":is(:hover, :focus-visible):not([data-dismissed])"));
+            for (const button of hints)
+                button.dataset.dismissed = "";
+            if (!hints.length && !this.panel.hidden)
                 this.close();
         });
         this.observeReplies();

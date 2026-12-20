@@ -6,11 +6,6 @@ import { initializeChatRequestState } from "./modules/chat-request.js";
 const themeStorageKey = "novaris-theme";
 const fallbackTheme = "light";
 const supportedThemes = readSupportedThemes();
-const presetModels = new Map([
-    ["Math", "phi4-mini-reasoning:3.8b"],
-    ["AnalyticalReasoning", "phi4"],
-    ["TechnicalProblemSolving", "phi4"]
-]);
 whenDocumentReady(() => {
     initializeThemeToggle();
     initializeWorkspaceShell();
@@ -54,15 +49,35 @@ function initializePresetModelSelection() {
     const form = document.querySelector("[data-chat-request-form]");
     const model = document.querySelector("[data-chat-model]");
     const preset = form?.querySelector("[data-chat-preset]");
-    if (model === undefined || model === null || preset === undefined || preset === null) {
+    if (!model || !preset)
         return;
-    }
-    preset.addEventListener("change", () => {
-        const presetModel = presetModels.get(preset.value);
-        if (presetModel !== undefined) {
-            model.value = presetModel;
-        }
+    initializeReasoningOption(model);
+    preset.addEventListener("change", /** Apply defaults only when switching modes so manual choices survive. */ () => {
+        const defaultModel = preset.selectedOptions[0]?.dataset.defaultModel;
+        if (!defaultModel)
+            return;
+        model.value = defaultModel;
+        model.dispatchEvent(new Event("change"));
     });
+}
+/** Keep the user's choice across model changes on this page. */
+function initializeReasoningOption(model) {
+    const option = document.querySelector("[data-reasoning]");
+    if (!option)
+        return;
+    const refresh = () => {
+        option.hidden = model.selectedOptions[0]?.dataset.thinking !== "true";
+    };
+    model.addEventListener("change", refresh);
+    refresh();
+    option.addEventListener("mouseenter", () => delete option.dataset.dismissed);
+    option.addEventListener("focusin", () => delete option.dataset.dismissed);
+    document.addEventListener("keydown", /** Dismiss the explanation before closing split view. */ /** Dismiss the explanation before closing split view. */ event => {
+        if (event.key !== "Escape" || !option.matches(":is(:hover, :focus-within):not([data-dismissed])"))
+            return;
+        event.preventDefault();
+        option.dataset.dismissed = "";
+    }, true);
 }
 function highlightCodeBlocks(container) {
     if (window.hljs === undefined) {

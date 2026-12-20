@@ -22,9 +22,14 @@ public class ChatViewModel
     public NovarisAI.Core.Models.PromptPreset PromptPreset { get; set; } =
         NovarisAI.Core.Models.PromptPreset.General;
 
-    [Required]
+    public bool Reasoning { get; set; } = true;
+
+    public bool? Think => ChatModelOptions.SupportsThinking(SelectedModel) ? Reasoning : null;
+
+    public int? PendingMessageId { get; set; }
+
     [Display(Name="Ask Novaris AI")]
-    public string Prompt { get; set; } = string.Empty;
+    public string? Prompt { get; set; }
 
     public List<ChatMessageViewModel> Messages { get; set; } = [];
 }

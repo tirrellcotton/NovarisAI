@@ -7,7 +7,7 @@ function setup(t) {
     const search = Object.assign(new EventTarget(), { value: "" });
     const empty = {};
     const today = {
-        after(link) {
+        after({ link }) {
             link.remove();
             links.unshift(link);
         }
@@ -27,12 +27,16 @@ function setup(t) {
     };
     globalThis.document = Object.assign(new EventTarget(), {
         baseURI: "http://localhost/app/",
-        querySelector: () => root,
+        querySelector: selector => selector === "#conversation-list" ? root : null,
         createElement: () => ({
             dataset: {},
+            replaceWith(row) { this.row = row; },
+            closest() { return this.row; },
+            append(link) { this.link = link; },
+            contains(target) { return target === this.link; },
             setAttribute(name, value) { if (name === "aria-current") this.current = value; },
             removeAttribute(name) { if (name === "aria-current") delete this.current; },
-            remove() { if (links.includes(this)) links.splice(links.indexOf(this), 1); }
+            remove() { if (this.link) this.link.remove(); else if (links.includes(this)) links.splice(links.indexOf(this), 1); }
         })
     });
     t.after(() => delete globalThis.document);

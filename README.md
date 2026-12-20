@@ -10,17 +10,39 @@ The app uses the Novaris Software Style, with the circular network logo, Aureliu
 - Streams responses into the chat interface.
 - Persists conversations and messages in a local SQLite database.
 - Renders model responses as sanitized Markdown with syntax highlighting.
-- Offers selectable models and purpose-specific assistant modes.
+- Shows the default model for each assistant mode and lets you override it.
 - Follows the system color theme until the user chooses a theme, then remembers that choice in browser storage.
 - Uses a responsive ASP.NET Core MVC interface.
 
 ## Hybrid workspace
 
-Chat opens with a searchable sidebar of saved conversations, grouped by date. The first 80 characters of the first user prompt form the searchable title. Use **New chat** to start a separate conversation. The trash button clears the current conversation.
+Chat opens with a searchable sidebar of saved conversations, grouped by date. The first 80 characters of the first user prompt form the searchable title. Use **New chat** to start a separate conversation. Hover over a saved chat or focus it with the keyboard to reveal its **Delete chat** button on the right. On touchscreens the button stays visible. Selecting **Delete chat** permanently deletes that chat without asking for confirmation. Deleting another chat keeps your current conversation and draft open. The header trash button clears the current conversation.
 
-- **Chat** keeps the transcript and composer together. Choose a model in the header and an assistant mode beside the send button.
-- **Split view** follows the latest completed reply. Select **Open in workspace** on a particular reply to keep it in view during follow-up questions.
-- **Expanded** gives the response the full width of the main area. **Escape** returns to chat. At widths up to 900 px the panel and transcript occupy the same space, so switch between them using the header.
+Hover over a layout button or press **Tab** to focus it and see a tooltip. Press **Escape** to dismiss the tooltip.
+
+### Chat
+
+Choose an assistant mode in the composer. Its default model appears in parentheses and is selected in the header. New chats start in **General** with **Gemma 4 E2B**.
+
+If a saved chat ends with an unanswered prompt, reopen it and leave the composer empty. Click **Send** or press **Enter** with **Enter to send** enabled to retry without duplicating the prompt. Typing a new prompt sends it instead.
+
+Select **Review code**, **Plan a project**, or **Write docs** to replace the current draft and select the matching mode and default model. Clicking the same starter again resets the draft. You can edit the prompt before sending it.
+
+![Chat in Aurelius Light with the Chat tooltip, General mode and Gemma 4 E2B selected](Documentation/screenshots/chat-general.png)
+
+### Split View
+
+Split View follows the latest completed reply. Select **Open in workspace** on a particular reply to keep it in view during follow-up questions.
+
+Here, **Code Review** has selected **Qwen Coder 7B**. The model comparison stays open on the right while the conversation continues on the left. On screens up to 900 px wide, use the header to switch between the conversation and the response.
+
+![Split View in Orbital Dark with its tooltip, Code Review mode and a pinned comparison chart](Documentation/screenshots/split-code-review.png)
+
+### Workspace
+
+Use **Workspace** to read the selected response at full width. Press **Escape** to return to Chat once any tooltip is dismissed.
+
+![Workspace in Aurelius Light with its tooltip and the same comparison chart expanded to full width](Documentation/screenshots/workspace.png)
 
 The workspace displays sanitized Markdown and supports copying or inspecting the source. **Show chart** is available for simple two-column tables with 2–20 rows of nonnegative quantities in the same unit and at least one positive value. **Show table** restores the original data.
 
@@ -32,26 +54,28 @@ The model selector currently supports these Ollama model tags. Install the model
 | --- | --- | --- |
 | Qwen Coder 7B | `qwen2.5-coder:7b` | Fast, lightweight coding questions and snippets. |
 | Qwen Coder 14B | `qwen2.5-coder:14b` | More involved implementation, debugging, and code reasoning. |
-| Gemma 4 E2B | `gemma4:e2b` | Everyday questions, explanations, drafting, and summaries. This is the default model. |
+| Gemma 4 E2B | `gemma4:e2b` | Everyday questions, explanations, drafting, and summaries. Default for General mode. |
 | Phi-4 | `phi4` | Math, analysis, logic, and technical problem solving. |
 | Phi-4 mini Reasoning | `phi4-mini-reasoning:3.8b` | Lightweight reasoning for multi-step math and logic problems. |
 
+### Reasoning
+
+**Gemma 4 E2B** has a **Reasoning** checkbox beside **Enter to send**. It starts checked. Leave it on for complex questions or turn it off to skip the extra thinking step. Hover over the label or focus the checkbox for an explanation. The setting lasts until you reload or open another chat.
+
+Among the supported models, only Gemma 4 E2B offers an [Ollama thinking switch](https://docs.ollama.com/capabilities/thinking). The Phi-4 and Qwen models omit this control, including Phi-4 mini Reasoning.
+
+![Reasoning enabled for Gemma 4 E2B with its tooltip in Orbital Dark](Documentation/screenshots/reasoning.png)
+
 ## Assistant modes
 
-Assistant modes add a focused system prompt to the selected model. The available modes are:
+Assistant modes add a focused system prompt to the selected model. The mode picker shows each default in parentheses. Switching modes selects that model automatically. You can override it in the header until you switch modes again.
 
-- General
-- C# Developer
-- Python Developer
-- Code Review
-- Unit Tests
-- Software Architecture
-- SQL
-- Front End Developer
-- Documentation
-- Math (Phi-4 mini Reasoning)
-- Analytical Reasoning (Phi-4)
-- Technical Problem Solving (Phi-4)
+| Assistant mode | Default model |
+| --- | --- |
+| General | Gemma 4 E2B |
+| .NET Developer, Front End Developer, Python Developer, Code Review, Unit Tests, Software Architecture, Databases, Documentation | Qwen Coder 7B |
+| Math | Phi-4 mini Reasoning |
+| Analytical Reasoning, Technical Problem Solving | Phi-4 |
 
 ## Prerequisites
 
@@ -90,7 +114,7 @@ Assistant modes add a focused system prompt to the selected model. The available
    dotnet run --project NovarisAI.Web
    ```
 
-5. Open the HTTPS URL shown in the console, then select an installed model and an assistant mode.
+5. Open the HTTPS URL shown in the console, choose an assistant mode, and check that the selected model is installed.
 
 ## Configuration
 
