@@ -1,63 +1,83 @@
+import { initializeWorkspaceShell } from "./modules/workspace-shell.js";
+import { initializeConversationList } from "./modules/conversation-list.js";
+import { initializeWorkspacePanel } from "./modules/workspace-panel.js";
 import { whenDocumentReady } from "./modules/dom.js";
 import { initializeChatRequestState } from "./modules/chat-request.js";
 const themeStorageKey = "novaris-theme";
 const fallbackTheme = "light";
 const supportedThemes = readSupportedThemes();
-const themeColors = {
-    light: "#f6f7f9",
-    dark: "#171a1d",
-    blue: "#0d1220"
-};
-const phi4Model = "phi4";
-const phi4Presets = new Set([
-    "Math",
-    "AnalyticalReasoning",
-    "TechnicalProblemSolving"
-]);
-applyStoredTheme();
 whenDocumentReady(() => {
     initializeThemeToggle();
+    initializeWorkspaceShell();
+    initializeConversationList();
+    initializeWorkspacePanel();
     initializeSyntaxHighlighting();
-    initializePhi4PresetSelection();
+    initializePresetModelSelection();
     initializeChatRequestState(highlightCodeBlocks);
 });
 window.addEventListener("novaris-highlight-ready", initializeSyntaxHighlighting);
 function initializeSyntaxHighlighting() {
     highlightCodeBlocks(document);
 }
+/** Synchronizes the theme switch with the theme set before the page rendered. */
 function initializeThemeToggle() {
+    const toggle = document.querySelector("[data-theme-toggle]");
+    if (!toggle) {
+        return;
+    }
     const root = document.documentElement;
-    const themeButtons = Array.from(document.querySelectorAll("[data-theme-option]"));
-    if (themeButtons.length === 0) {
-        return;
-    }
-    const activeTheme = isThemeName(root.dataset.theme)
-        ? root.dataset.theme
-        : readStoredTheme() ?? fallbackTheme;
-    applyTheme(activeTheme, root, themeButtons);
-    for (const button of themeButtons) {
-        button.addEventListener("click", () => {
-            const requestedTheme = button.dataset.themeOption;
-            if (!isThemeName(requestedTheme)) {
-                return;
-            }
-            applyTheme(requestedTheme, root, themeButtons);
-            storeTheme(requestedTheme);
-        });
-    }
+    const initialTheme = root.dataset.theme;
+    const activeTheme = isThemeName(initialTheme) ? initialTheme : fallbackTheme;
+    applyTheme(activeTheme, root, toggle);
+    watchSystemTheme(root, toggle);
+    toggle.addEventListener("click", () => {
+        const requestedTheme = root.dataset.theme === "dark" ? "light" : "dark";
+        root.dataset.themePreference = "explicit";
+        applyTheme(requestedTheme, root, toggle);
+        storeTheme(requestedTheme);
+    });
 }
-function initializePhi4PresetSelection() {
-    const form = document.querySelector("[data-chat-request-form]");
-    const model = form?.querySelector("[data-chat-model]");
-    const preset = form?.querySelector("[data-chat-preset]");
-    if (model === undefined || model === null || preset === undefined || preset === null) {
-        return;
-    }
-    preset.addEventListener("change", () => {
-        if (phi4Presets.has(preset.value)) {
-            model.value = phi4Model;
+function watchSystemTheme(root, toggle) {
+    const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+    systemTheme.addEventListener("change", (preference) => {
+        if (root.dataset.themePreference !== "explicit") {
+            applyTheme(preference.matches ? "dark" : "light", root, toggle);
         }
     });
+}
+function initializePresetModelSelection() {
+    const form = document.querySelector("[data-chat-request-form]");
+    const model = document.querySelector("[data-chat-model]");
+    const preset = form?.querySelector("[data-chat-preset]");
+    if (!model || !preset)
+        return;
+    initializeReasoningOption(model);
+    preset.addEventListener("change", /** Apply defaults only when switching modes so manual choices survive. */ () => {
+        const defaultModel = preset.selectedOptions[0]?.dataset.defaultModel;
+        if (!defaultModel)
+            return;
+        model.value = defaultModel;
+        model.dispatchEvent(new Event("change"));
+    });
+}
+/** Keep the user's choice across model changes on this page. */
+function initializeReasoningOption(model) {
+    const option = document.querySelector("[data-reasoning]");
+    if (!option)
+        return;
+    const refresh = () => {
+        option.hidden = model.selectedOptions[0]?.dataset.thinking !== "true";
+    };
+    model.addEventListener("change", refresh);
+    refresh();
+    option.addEventListener("mouseenter", () => delete option.dataset.dismissed);
+    option.addEventListener("focusin", () => delete option.dataset.dismissed);
+    document.addEventListener("keydown", /** Dismiss the explanation before closing split view. */ /** Dismiss the explanation before closing split view. */ event => {
+        if (event.key !== "Escape" || !option.matches(":is(:hover, :focus-within):not([data-dismissed])"))
+            return;
+        event.preventDefault();
+        option.dataset.dismissed = "";
+    }, true);
 }
 function highlightCodeBlocks(container) {
     if (window.hljs === undefined) {
@@ -69,35 +89,16 @@ function highlightCodeBlocks(container) {
         }
     }
 }
-function applyStoredTheme() {
-    const storedTheme = readStoredTheme();
-    if (storedTheme !== null) {
-        document.documentElement.dataset.theme = storedTheme;
-    }
-}
-function applyTheme(theme, root, themeButtons) {
+function applyTheme(theme, root, toggle) {
     root.dataset.theme = theme;
-    updateThemeColor(theme);
-    for (const button of themeButtons) {
-        const isActive = button.dataset.themeOption === theme;
-        button.setAttribute("aria-pressed", isActive ? "true" : "false");
-        button.classList.toggle("theme-toggle__button--active", isActive);
-    }
+    toggle.setAttribute("aria-checked", String(theme === "dark"));
+    updateThemeColor(root);
 }
-function updateThemeColor(theme) {
-    const themeColor = themeColors[theme];
+function updateThemeColor(root) {
+    const themeColor = window.getComputedStyle(root).getPropertyValue("--nv-canvas").trim();
     const themeColorMeta = document.querySelector("[data-theme-color]");
-    if (themeColor !== undefined && themeColorMeta !== null) {
+    if (themeColor && themeColorMeta) {
         themeColorMeta.content = themeColor;
-    }
-}
-function readStoredTheme() {
-    try {
-        const storedTheme = window.localStorage.getItem(themeStorageKey);
-        return isThemeName(storedTheme) ? storedTheme : null;
-    }
-    catch {
-        return null;
     }
 }
 function storeTheme(theme) {

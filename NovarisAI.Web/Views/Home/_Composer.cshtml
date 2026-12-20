@@ -1,0 +1,64 @@
+@model NovarisAI.Web.Models.ChatViewModel
+<form id="chat-form" class="chat__form" asp-action="Index" asp-controller="Home" method="post"
+      data-chat-request-form data-stream-url="@Url.Action("Stream", "Home")"
+      data-markdown-url="@Url.Action("RenderMarkdown", "Home")">
+    <input asp-for="ConversationId" type="hidden" data-chat-conversation-id />
+    <input asp-for="PendingMessageId" type="hidden" data-pending-message />
+    <div asp-validation-summary="ModelOnly" class="chat__validation chat__validation--summary"></div>
+    <span asp-validation-for="SelectedModel" class="chat__validation"></span>
+    <span asp-validation-for="PromptPreset" class="chat__validation"></span>
+    <span asp-validation-for="Prompt" class="chat__validation"></span>
+    <p class="chat__request-status" role="status" data-chat-request-status></p>
+    <p class="chat__validation chat__validation--request" role="alert" data-chat-request-error></p>
+    <div class="composer">
+        <span class="generation-status" role="status">Generating response…</span>
+        <textarea asp-for="Prompt" class="chat__textarea" rows="2" aria-label="Prompt"
+                  aria-describedby="prompt-keyboard-hint" placeholder="Message Novaris AI…"></textarea>
+        <div class="composer-tools">
+            <svg class="line-icon" aria-hidden="true"><use href="@(Url.Content("~/novaris/icons.svg"))#nv-terminal"/></svg>
+            <select asp-for="PromptPreset" aria-label="Assistant mode" data-chat-preset>
+                @foreach (var preset in PromptPresetOptions.All)
+                {
+                    var label = preset switch
+                    {
+                        NovarisAI.Core.Models.PromptPreset.General => "General",
+                        NovarisAI.Core.Models.PromptPreset.CSharpDeveloper => ".NET Developer",
+                        NovarisAI.Core.Models.PromptPreset.Frontend => "Front End Developer",
+                        NovarisAI.Core.Models.PromptPreset.PythonDeveloper => "Python Developer",
+                        NovarisAI.Core.Models.PromptPreset.CodeReview => "Code Review",
+                        NovarisAI.Core.Models.PromptPreset.UnitTests => "Unit Tests",
+                        NovarisAI.Core.Models.PromptPreset.SoftwareArchitecture => "Software Architecture",
+                        NovarisAI.Core.Models.PromptPreset.SQL => "Databases",
+                        NovarisAI.Core.Models.PromptPreset.Documentation => "Documentation",
+                        NovarisAI.Core.Models.PromptPreset.Math => "Math",
+                        NovarisAI.Core.Models.PromptPreset.AnalyticalReasoning => "Analytical Reasoning",
+                        NovarisAI.Core.Models.PromptPreset.TechnicalProblemSolving => "Technical Problem Solving",
+                        _ => preset.ToString()
+                    };
+
+                    var defaultModel = ChatModelOptions.DefaultFor(preset);
+                    <option value="@preset" data-default-model="@defaultModel.Value">@label (@defaultModel.Name)</option>
+                }
+            </select>
+            <div class="chat__prompt-options" data-chat-prompt-options hidden>
+                <div class="reasoning-option" data-reasoning hidden>
+                    <label>
+                        <input asp-for="Reasoning" aria-describedby="reasoning-tip" /> Reasoning
+                    </label>
+                    <span id="reasoning-tip" role="tooltip">The model spends extra time working through complex questions before answering.</span>
+                </div>
+                <label><input type="checkbox" data-chat-enter-to-send /> Enter to send</label>
+                <span id="prompt-keyboard-hint" class="sr-only" data-chat-keyboard-hint></span>
+            </div>
+            <button type="submit" class="send" data-chat-submit aria-label="Send prompt" title="Send prompt">
+                <span class="chat__submit-label">
+                    <svg class="line-icon" aria-hidden="true"><use href="@(Url.Content("~/novaris/icons.svg"))#nv-arrow"/></svg>
+                </span>
+                <span class="chat__submit-status" aria-live="polite" hidden>Sending request</span>
+            </button>
+            <button type="button" class="send" aria-label="Stop request" title="Stop request" data-chat-stop hidden>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+            </button>
+        </div>
+    </div>
+</form>

@@ -1,4 +1,4 @@
-import { initializePromptKeyboard } from "./prompt-keyboard.js";
+import { hasPrompt, initializePromptKeyboard } from "./prompt-keyboard.js";
 import { initializeHistoryScroll } from "./history-scroll.js";
 
 type HighlightCodeBlocks = (container: ParentNode) => void;
@@ -10,6 +10,7 @@ interface ChatSubmission {
     requestBody: FormData;
 }
 
+/** Initializes chat requests when the page contains all required chat elements. */
 export function initializeChatRequestState(highlightCodeBlocks: HighlightCodeBlocks): void {
     const elements = findChatElements();
     if (!elements) {
@@ -19,6 +20,7 @@ export function initializeChatRequestState(highlightCodeBlocks: HighlightCodeBlo
     new ChatRequestController(elements, highlightCodeBlocks).initialize();
 }
 
+/** Finds the chat form, history, and optional validation and clearing controls. */
 function findChatElements() {
     const form = document.querySelector<HTMLFormElement>("[data-chat-request-form]");
     const responsePanel = document.querySelector<HTMLElement>("[data-chat-response]");
@@ -34,14 +36,15 @@ function findChatElements() {
 
     const clearHistoryForm = document.querySelector<HTMLFormElement>("[data-chat-clear-form]");
     const clearHistoryButton = clearHistoryForm?.querySelector<HTMLButtonElement>("[data-chat-clear]");
-    const validationSummary = form.querySelector<HTMLElement>("[data-valmsg-summary]");
+    const requestError = form.querySelector<HTMLElement>("[data-chat-request-error]");
 
     return {
-        form, ...controls, responsePanel, history, validationSummary,
+        form, ...controls, responsePanel, history, requestError,
         clearHistoryForm, clearHistoryButton
     };
 }
 
+/** Finds the required inputs, buttons, and status indicators in the chat form. */
 function findChatFormControls(form: HTMLFormElement) {
     const submitButton = form.querySelector<HTMLButtonElement>("[data-chat-submit]");
     const stopButton = form.querySelector<HTMLButtonElement>("[data-chat-stop]");
@@ -61,26 +64,30 @@ class ChatRequestController {
     private activeRequest: AbortController | undefined;
     private readonly followLatestMessage: () => void;
 
+    /** Creates a controller and initializes history scrolling for its chat elements. */
     constructor(
         private readonly elements: ChatElements,
         private readonly highlightCodeBlocks: HighlightCodeBlocks) {
         this.followLatestMessage = initializeHistoryScroll(elements.history);
     }
 
+    /** Connects keyboard shortcuts and chat request lifecycle event handlers. */
     initialize(): void {
         const { form, prompt, submitButton, stopButton, clearHistoryForm } = this.elements;
         initializePromptKeyboard(form, prompt, submitButton);
-        stopButton.addEventListener("click", () => this.stopRequest());
-        clearHistoryForm?.addEventListener("submit", event => this.clearHistory(event));
-        form.addEventListener("submit", event => this.submit(event));
-        window.addEventListener("pageshow", () => this.resetRequestState());
+        stopButton.addEventListener("click", /** Stops the active stream. */ () => this.stopRequest());
+        clearHistoryForm?.addEventListener("submit", /** Clears the selected conversation. */ event => this.clearHistory(event));
+        form.addEventListener("submit", /** Submits the prompt. */ event => this.submit(event));
+        window.addEventListener("pageshow", /** Restores controls after page navigation. */ () => this.resetRequestState());
     }
 
+    /** Aborts the active request and disables repeated stop actions. */
     private stopRequest(): void {
         this.activeRequest?.abort();
         this.elements.stopButton.disabled = true;
     }
 
+    /** Restores idle form controls and clears the active request reference. */
     private resetRequestState(): void {
         const { form, submitButton, stopButton, submitStatus, clearHistoryButton } = this.elements;
         this.activeRequest = undefined;
@@ -94,32 +101,30 @@ class ChatRequestController {
         }
     }
 
+    /** Hides the waiting indicator once response content arrives. */
     private markResponseStarted(): void {
         const { submitButton, submitStatus } = this.elements;
         submitButton.classList.remove("chat__submit--loading");
         submitStatus.hidden = true;
     }
 
+    /** Displays a request error beside the chat actions. */
     private showError(message: string): void {
-        const { validationSummary } = this.elements;
-        if (!validationSummary) {
-            return;
+        const { requestError } = this.elements;
+        if (requestError) {
+            requestError.textContent = message;
         }
-
-        validationSummary.textContent = message;
-        validationSummary.classList.add("validation-summary-errors");
     }
 
+    /** Clears the request error before a new operation. */
     private clearError(): void {
-        const { validationSummary } = this.elements;
-        if (!validationSummary) {
-            return;
+        const { requestError } = this.elements;
+        if (requestError) {
+            requestError.textContent = "";
         }
-
-        validationSummary.textContent = "";
-        validationSummary.classList.remove("validation-summary-errors");
     }
 
+    /** Appends a plain-text chat message and returns its content element. */
     private appendMessage(role: "user" | "assistant", content: string): HTMLElement {
         const { history } = this.elements;
         const message = document.createElement("article");
@@ -128,7 +133,7 @@ class ChatRequestController {
 
         message.className = `chat__message chat__message--${role}`;
         roleLabel.className = "chat__message-role";
-        roleLabel.textContent = role;
+        roleLabel.textContent = role === "assistant" ? "Novaris AI" : role;
         messageContent.className = "chat__message-content markdown-content";
         messageContent.textContent = content;
 
@@ -138,31 +143,21 @@ class ChatRequestController {
         return messageContent;
     }
 
+    /** Requests rendered Markdown while preserving plain text if rendering fails. */
     private async renderMarkdown(
         messageContent: HTMLElement,
         markdown: string,
         signal?: AbortSignal): Promise<void> {
-        const { form } = this.elements;
-        const markdownUrl = form.dataset.markdownUrl;
+        const markdownUrl = this.elements.form.dataset.markdownUrl;
 
         if (markdownUrl === undefined) {
             return;
         }
 
-        const requestBody = new FormData();
-        const antiForgeryToken = form.querySelector<HTMLInputElement>(
-            "input[name=__RequestVerificationToken]");
-
-        requestBody.append("markdown", markdown);
-
-        if (antiForgeryToken !== null) {
-            requestBody.append(antiForgeryToken.name, antiForgeryToken.value);
-        }
-
         try {
             const response = await fetch(markdownUrl, {
                 method: "POST",
-                body: requestBody,
+                body: this.createMarkdownRequestBody(markdown),
                 signal,
                 headers: {
                     Accept: "text/html"
@@ -173,14 +168,33 @@ class ChatRequestController {
                 return;
             }
 
-            messageContent.innerHTML = await response.text();
-            messageContent.classList.add("markdown-content--rendered");
-            this.highlightCodeBlocks(messageContent);
+            messageContent.dataset.source = markdown;
+            this.applyRenderedMarkdown(messageContent, await response.text());
         } catch {
             // Keep the plain text when rendering fails or the request is stopped.
         }
     }
 
+    /** Builds a Markdown rendering request with the form's verification token. */
+    private createMarkdownRequestBody(markdown: string): FormData {
+        const requestBody = new FormData();
+        const antiForgeryToken = this.elements.form.querySelector<HTMLInputElement>(
+            "input[name=__RequestVerificationToken]");
+        requestBody.append("markdown", markdown);
+        if (antiForgeryToken !== null) {
+            requestBody.append(antiForgeryToken.name, antiForgeryToken.value);
+        }
+        return requestBody;
+    }
+
+    /** Displays server-rendered HTML and highlights its code blocks. */
+    private applyRenderedMarkdown(messageContent: HTMLElement, html: string): void {
+        messageContent.innerHTML = html;
+        messageContent.classList.add("markdown-content--rendered");
+        this.highlightCodeBlocks(messageContent);
+    }
+
+    /** Synchronizes the conversation field and URL when the server supplies an ID. */
     private updateConversationLocation(id: string | null): void {
         const { conversationId } = this.elements;
         if (id === null) {
@@ -198,11 +212,18 @@ class ChatRequestController {
         window.history.replaceState({}, "", url);
     }
 
+    /** Starts request tracking and switches the form to its pending state. */
     private beginRequest(): AbortController {
-        const { form, submitButton, stopButton, requestStatus, submitStatus, clearHistoryButton } = this.elements;
         this.clearError();
         const controller = new AbortController();
         this.activeRequest = controller;
+        this.showRequestPending();
+        return controller;
+    }
+
+    /** Marks the form busy and displays the waiting controls. */
+    private showRequestPending(): void {
+        const { form, submitButton, stopButton, requestStatus, submitStatus, clearHistoryButton } = this.elements;
         requestStatus.textContent = "";
         stopButton.hidden = false;
         stopButton.disabled = false;
@@ -213,94 +234,125 @@ class ChatRequestController {
         }
         submitButton.classList.add("chat__submit--loading");
         submitStatus.hidden = false;
-
-        return controller;
     }
 
+    private clearPendingMessage(): void {
+        const pending = this.elements.form.querySelector<HTMLInputElement>("[data-pending-message]");
+        if (pending) pending.value = "";
+    }
+
+    /** Reuse the saved user message when the composer is empty. */
     private prepareMessages(): ChatSubmission {
         const { form, responsePanel, prompt } = this.elements;
         responsePanel.hidden = false;
         const promptContent = prompt.value;
-        const userMessageContent = this.appendMessage("user", promptContent);
+        if (promptContent.trim()) {
+            this.clearPendingMessage();
+            const userMessageContent = this.appendMessage("user", promptContent);
+            void this.renderMarkdown(userMessageContent, promptContent);
+        }
         const responseContent = this.appendMessage("assistant", "");
         this.followLatestMessage();
         const requestBody = new FormData(form);
         prompt.value = "";
 
-        void this.renderMarkdown(userMessageContent, promptContent);
         return { promptContent, responseContent, requestBody };
     }
 
+    /** Coordinates fetching, streaming, and final rendering of a chat response. */
     private async sendRequest(
         requestBody: FormData,
         responseContent: HTMLElement,
         controller: AbortController): Promise<void> {
-        const { form, stopButton } = this.elements;
+        const response = await this.fetchChatResponse(requestBody, controller.signal);
+        await readChatResponse(response, responseContent, /** Hides the waiting indicator. */ () => this.markResponseStarted(), controller.signal);
+        this.clearPendingMessage();
+        await this.finishResponse(responseContent, controller.signal);
+    }
+
+    /** Posts the chat form and validates the server's response. */
+    private async fetchChatResponse(requestBody: FormData, signal: AbortSignal): Promise<Response> {
+        const { form } = this.elements;
         const response = await fetch(form.dataset.streamUrl ?? form.action, {
             method: "POST",
             body: requestBody,
-            signal: controller.signal,
+            signal,
             headers: {
                 Accept: "text/plain"
             }
         });
 
-        this.updateConversationLocation(response.headers.get("X-Conversation-Id"));
+        const id = response.headers.get("X-Conversation-Id");
+        this.updateConversationLocation(id);
+        if (id) {
+            document.dispatchEvent(new CustomEvent("novaris:conversation", {
+                detail: { id, prompt: requestBody.get("Prompt") }
+            }));
+        }
 
         if (!response.ok) {
             const message = await response.text();
             throw new Error(message || "Unable to complete the request.");
         }
 
-        await readChatResponse(response, responseContent, () => this.markResponseStarted(), controller.signal);
-        stopButton.hidden = true;
-        this.activeRequest = undefined;
-        await this.renderMarkdown(responseContent, responseContent.textContent ?? "", controller.signal);
+        return response;
     }
 
+    /** Ends streaming controls and renders the completed assistant message. */
+    private async finishResponse(responseContent: HTMLElement, signal: AbortSignal): Promise<void> {
+        this.elements.stopButton.hidden = true;
+        this.activeRequest = undefined;
+        await this.renderMarkdown(responseContent, responseContent.textContent ?? "", signal);
+    }
+
+    /** Removes empty responses and handles cancellation or displays the request error. */
     private handleRequestError(
         error: unknown,
         responseContent: HTMLElement,
         promptContent: string,
         controller: AbortController): void {
-        const { requestStatus, prompt } = this.elements;
         if (responseContent.textContent?.trim().length === 0) {
             responseContent.parentElement?.remove();
         }
 
         if (controller.signal.aborted) {
-            requestStatus.textContent = "Request stopped.";
-            if (prompt.value.length === 0) {
-                prompt.value = promptContent;
-            }
-            prompt.focus();
+            this.restoreStoppedPrompt(promptContent);
             return;
         }
 
         this.showError(error instanceof Error ? error.message : "Unable to complete the request.");
     }
 
+    /** Announces cancellation and restores the submitted prompt if the input is empty. */
+    private restoreStoppedPrompt(promptContent: string): void {
+        const { requestStatus, prompt } = this.elements;
+        requestStatus.textContent = "Request stopped.";
+        if (prompt.value.length === 0) {
+            prompt.value = promptContent;
+        }
+        prompt.focus();
+    }
+
+    /** Coordinates history deletion with busy controls, error reporting, and cleanup. */
     private async clearHistory(event: SubmitEvent): Promise<void> {
-        const { submitButton, conversationId, clearHistoryForm, clearHistoryButton } = this.elements;
+        const { submitButton, clearHistoryForm, clearHistoryButton } = this.elements;
         event.preventDefault();
         if (submitButton.disabled || !clearHistoryForm || !clearHistoryButton) {
             return;
         }
 
+        const target = event.submitter?.dataset.deleteChat;
+        if (target !== undefined && target !== event.submitter?.closest(".history-row")?.querySelector("a")?.dataset.chatId) return;
+        const id = target ?? this.elements.conversationId.value;
         submitButton.disabled = true;
         clearHistoryButton.disabled = true;
         clearHistoryForm.setAttribute("aria-busy", "true");
         this.clearError();
 
         try {
-            const requestBody = new FormData(clearHistoryForm);
-            requestBody.set("conversationId", conversationId.value);
-            const response = await fetch(clearHistoryForm.action, { method: "POST", body: requestBody });
-            if (!response.ok) {
-                throw new Error("Unable to clear conversation history. Please try again.");
-            }
-
-            this.resetConversation();
+            await this.deleteConversationHistory(clearHistoryForm, id);
+            if (id === this.elements.conversationId.value) this.resetConversation();
+            document.dispatchEvent(new CustomEvent("novaris:cleared", { detail: { id } }));
         } catch (error) {
             this.showError(error instanceof Error ? error.message : "Unable to clear conversation history.");
         } finally {
@@ -309,8 +361,20 @@ class ChatRequestController {
         }
     }
 
+    /** Deletes the selected chat using the existing anti-forgery form. */
+    private async deleteConversationHistory(form: HTMLFormElement, id: string): Promise<void> {
+        const requestBody = new FormData(form);
+        requestBody.set("conversationId", id);
+        const response = await fetch(form.action, { method: "POST", body: requestBody });
+        if (!response.ok) {
+            throw new Error("Unable to clear conversation history. Please try again.");
+        }
+    }
+
+    /** Clears displayed messages and resets the conversation selection and status. */
     private resetConversation(): void {
         const { history, responsePanel, requestStatus, prompt } = this.elements;
+        this.clearPendingMessage();
         history.replaceChildren();
         responsePanel.hidden = true;
         this.updateConversationLocation("");
@@ -318,22 +382,23 @@ class ChatRequestController {
         prompt.focus();
     }
 
+    /** Intercepts form submission and starts a request when the form is ready. */
     private async submit(event: SubmitEvent): Promise<void> {
-        const { form, submitButton, prompt } = this.elements;
         event.preventDefault();
-
-        if (prompt.value.trim().length === 0) {
+        if (!this.canSubmit()) {
             return;
         }
+        await this.executeSubmission();
+    }
 
-        if (!form.checkValidity()) {
-            return;
-        }
+    /** Checks for a new or pending prompt and a ready form. */
+    private canSubmit(): boolean {
+        const { form, submitButton, prompt } = this.elements;
+        return hasPrompt(form, prompt) && form.checkValidity() && !submitButton.disabled;
+    }
 
-        if (submitButton.disabled) {
-            return;
-        }
-
+    /** Runs a prepared chat submission and restores controls after success or failure. */
+    private async executeSubmission(): Promise<void> {
         const controller = this.beginRequest();
         const { promptContent, responseContent, requestBody } = this.prepareMessages();
 
@@ -347,6 +412,7 @@ class ChatRequestController {
     }
 }
 
+/** Decodes streamed response chunks, reports arriving content, and releases the reader. */
 async function readChatResponse(
     response: Response,
     content: HTMLElement,

@@ -1,40 +1,64 @@
-﻿@{
+@{
     var supportedThemes = ThemeOptions.All;
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <meta name="theme-color" content="#f6f7f9" data-theme-color />
-    <title>@ViewData["Title"] - Novaris AI</title>
-    <link rel="icon" type="image/png" href="~/favicon.png"/>
+    <meta name="theme-color" content="#EFF4F7" data-theme-color />
+    <title>@ViewData["Title"] · Novaris AI</title>
+    <link rel="icon" type="image/png" href="~/favicon.png" asp-append-version="true"/>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true"/>
     <script type="importmap"></script>
     <script>
         window.novarisThemes = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(supportedThemes));
 
         (() => {
-            try {
-                const theme = window.localStorage.getItem("novaris-theme");
-                const supportedThemes = Array.isArray(window.novarisThemes)
-                    ? window.novarisThemes
-                    : [];
+            const root = document.documentElement;
+            let storedTheme;
 
-                if (supportedThemes.includes(theme)) {
-                    document.documentElement.dataset.theme = theme;
-                }
+            try {
+                storedTheme = window.localStorage.getItem("novaris-theme");
             } catch {
             }
+
+            const theme = storedTheme === "blue" ? "dark" : storedTheme;
+            if (window.novarisThemes.includes(theme)) {
+                root.dataset.theme = theme;
+                root.dataset.themePreference = "explicit";
+                return;
+            }
+
+            root.dataset.theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         })();
     </script>
+    <link rel="stylesheet" href="~/novaris/novaris.css" asp-append-version="true"/>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true"/>
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="site">
-<div class="site__content">
-    <main role="main" class="site__main">
-        @RenderBody()
-    </main>
-</div>
+@if (ViewData["Workspace"] is true)
+{
+    @RenderBody()
+}
+else
+{
+    <header class="site-header">
+        <div class="site-header__inner">
+            <a class="site-brand" asp-controller="Home" asp-action="Index">
+                <span class="novaris-mark site-brand__mark" aria-hidden="true"></span>
+                <span class="site-brand__name">Novaris <span class="site-brand__accent">AI</span></span>
+            </a>
+            <partial name="_ThemeToggle" />
+        </div>
+    </header>
+    <div class="site__content">
+        <main class="site__main">
+            @RenderBody()
+        </main>
+    </div>
+}
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.12.0/highlight.min.js"

@@ -1,0 +1,161 @@
+.workspace-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  background: var(--nv-surface);
+  border: 1px solid var(--nv-border);
+  border-radius: var(--nv-radius);
+  container-type: inline-size;
+}
+
+.workspace-panel [hidden],
+.workspace-panel[hidden] {
+  display: none;
+}
+
+.workspace-panel__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-space-2);
+  border-bottom: 1px solid var(--nv-border);
+  padding: var(--nv-space-2);
+}
+
+.workspace-panel__tools button,
+.open-workspace {
+  display: inline-flex;
+  gap: var(--nv-space-2);
+  align-items: center;
+  justify-content: center;
+  padding-inline: var(--nv-space-3);
+  min-height: 44px;
+  min-width: 44px;
+  border: 0;
+  border-radius: var(--nv-radius);
+  background: transparent;
+  color: var(--nv-muted);
+  font: 500 .875rem var(--nv-body);
+  cursor: pointer;
+}
+
+.open-workspace {
+  justify-self: start;
+  color: var(--nv-primary);
+  border: 1px solid var(--nv-border);
+}
+
+.workspace-panel__tools [data-panel-expand] {
+  margin-inline-start: auto;
+}
+
+.workspace-panel__tools button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.workspace-panel__tools button:enabled:hover,
+.open-workspace:hover,
+.open-workspace[aria-pressed="true"] {
+  color: var(--nv-primary);
+  background: color-mix(in srgb, var(--nv-primary) 10%, transparent);
+}
+
+.workspace-panel__body {
+  min-width: 0;
+  padding: clamp(1rem, 5cqi, 3rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+
+.workspace-panel__body:focus-visible {
+  outline-offset: -4px;
+}
+
+.workspace-panel [data-panel-preview] {
+  max-width: 54rem;
+  margin-inline: auto;
+}
+
+.comparison-heading, .comparison-chart > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nv-space-2);
+}
+
+.comparison-heading {
+  margin-block: var(--nv-space-6) var(--nv-space-3);
+  font: 600 1.25rem var(--nv-font);
+}
+
+.comparison-heading button {
+  padding-inline: var(--nv-space-3);
+  border: 1px solid var(--nv-control-border);
+  border-radius: var(--nv-radius);
+  font: 500 .875rem var(--nv-body);
+  color: var(--nv-primary);
+  background: transparent;
+  min-height: 44px;
+  flex: none;
+  cursor: pointer;
+}
+
+.comparison-heading button:hover { background: var(--selected); }
+.comparison-chart { margin: 0 0 var(--nv-space-6); }
+.comparison-chart > div { flex-wrap: wrap; margin-top: var(--nv-space-4); }
+.comparison-chart small { font: .8125rem var(--nv-mono); color: var(--nv-muted); }
+
+.comparison-bar {
+  width: 100%;
+  height: 20px;
+  background: var(--nv-grid);
+  border-radius: 4px;
+}
+
+.comparison-bar::before {
+  content: "";
+  display: block;
+  width: var(--amount);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--nv-primary);
+}
+
+.workspace-panel [data-panel-raw] {
+  margin: 0;
+  font: .875rem/1.65 var(--nv-mono);
+  white-space: pre-wrap;
+}
+
+.workspace-panel [data-panel-empty] {
+  max-width: 22rem;
+  text-align: center;
+  margin: 12% auto;
+  color: var(--nv-muted);
+}
+
+.workspace-panel [data-panel-empty] h2 {
+  font: 600 1.25rem var(--nv-font);
+  color: var(--nv-text);
+}
+
+.workspace-panel [data-panel-empty] .line-icon {
+  width: 40px;
+  height: 40px;
+  color: var(--nv-primary);
+}
+
+.workspace-panel__status:not(:empty) {
+  color: var(--nv-accent);
+  padding: var(--nv-space-3) var(--nv-space-4);
+  border-top: 1px solid var(--nv-border);
+}
+
+@container (max-width: 19rem) {
+  .workspace-panel__tools {
+    flex-wrap: wrap;
+    gap: var(--nv-space-1);
+  }
+}

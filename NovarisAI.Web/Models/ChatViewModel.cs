@@ -1,4 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using NovarisAI.Core.Models;
 
 namespace NovarisAI.Web.Models;
 
@@ -9,17 +11,25 @@ public class ChatViewModel
 {
     public int? ConversationId { get; set; }
 
+    [BindNever]
+    public IReadOnlyList<ConversationSummary> History { get; set; } = [];
+
     [Required]
     [Display(Name = "Model")]
-    public string SelectedModel { get; set; } = "gemma3:12b";
+    public string SelectedModel { get; set; } = ChatModelOptions.DefaultModel;
 
     [Display(Name = "Assistant mode")]
     public NovarisAI.Core.Models.PromptPreset PromptPreset { get; set; } =
         NovarisAI.Core.Models.PromptPreset.General;
 
-    [Required]
+    public bool Reasoning { get; set; } = true;
+
+    public bool? Think => ChatModelOptions.SupportsThinking(SelectedModel) ? Reasoning : null;
+
+    public int? PendingMessageId { get; set; }
+
     [Display(Name="Ask Novaris AI")]
-    public string Prompt { get; set; } = string.Empty;
+    public string? Prompt { get; set; }
 
     public List<ChatMessageViewModel> Messages { get; set; } = [];
 }

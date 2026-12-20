@@ -65,7 +65,7 @@ function setup(t, { optionalControls = true, missingSelector } = {}) {
         ["[data-chat-request-status]", status], ["[data-chat-conversation-id]", conversation],
         ["[name=Prompt]", prompt], ["input[name=__RequestVerificationToken]", token]
     ]);
-    if (optionalControls) form.selectors.set("[data-valmsg-summary]", errors);
+    if (optionalControls) form.selectors.set("[data-chat-request-error]", errors);
     form.selectors.delete(missingSelector);
     const documentElements = new Map([
         ["[data-chat-request-form]", form], ["[data-chat-response]", panel]
@@ -84,7 +84,9 @@ function setup(t, { optionalControls = true, missingSelector } = {}) {
         location: { href: "https://example.com/chat?model=phi4" },
         history: { replaceState: (_, __, url) => locations.push(url) }
     });
+    const events = new EventTarget();
     setGlobal(t, "document", {
+        dispatchEvent: event => events.dispatchEvent(event),
         querySelector: selector => documentElements.get(selector) ?? null, createElement: element
     });
     setGlobal(t, "MutationObserver", class { observe() {} });
@@ -103,7 +105,7 @@ function setup(t, { optionalControls = true, missingSelector } = {}) {
     const dispatch = (target, name) => target.events[name]({ preventDefault() {} });
     return {
         form, submit, stop, status, submitStatus, panel, history, errors, conversation,
-        prompt, clearForm, clearButton, locations, highlighted, windowEvents,
+        prompt, clearForm, clearButton, locations, highlighted, windowEvents, events,
         send: () => dispatch(form, "submit"),
         clear: () => dispatch(clearForm, "submit"),
         stopRequest: () => dispatch(stop, "click"),
@@ -238,7 +240,7 @@ test("failed history clearing preserves messages and restores controls", async t
     assertIdle(ui);
 });
 
-test("chat works without optional history controls and validation summary", async t => {
+test("chat works without optional history controls and request error feedback", async t => {
     const ui = setup(t, { optionalControls: false });
     await ui.send();
     assert.equal(ui.assistant().textContent, "Hello");

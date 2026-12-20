@@ -11,6 +11,22 @@ namespace NovarisAI.BusinessLogic;
 /// <param name="novarisDbContext">The database context used to access conversation data.</param>
 public class ConversationManager(NovarisDbContext novarisDbContext) : IConversationManager
 {
+    /// <summary>Loads only titles and recency, with a stable title derived from the first user prompt.</summary>
+    public async Task<IReadOnlyList<ConversationSummary>> ListConversationsAsync(CancellationToken cancellationToken)
+    {
+        return await novarisDbContext.Conversations
+            .OrderByDescending(chat => chat.UpdatedUtc)
+            .ThenByDescending(chat => chat.Id)
+            .Select(chat => new ConversationSummary(
+                chat.Id,
+                chat.Messages.Where(message => message.Role == "user")
+                    .OrderBy(message => message.Id)
+                    .Select(message => message.Content.Trim().Substring(0, 80))
+                    .FirstOrDefault() ?? "Untitled chat",
+                chat.UpdatedUtc))
+            .ToListAsync(cancellationToken);
+    }
+
     /// <summary>
     /// Retrieves a conversation by its ID, including its associated messages.
     /// </summary>

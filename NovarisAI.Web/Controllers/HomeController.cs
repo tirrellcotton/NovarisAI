@@ -22,7 +22,8 @@ public class HomeController(
     [HttpGet]
     public async Task<IActionResult> Index(int? conversationId, CancellationToken cancellationToken)
     {
-        return View(await GetViewModelAsync(conversationId, cancellationToken));
+        var model = await GetViewModelAsync(conversationId, cancellationToken);
+        return await ChatViewAsync(model, cancellationToken);
     }
 
     /// <summary>
@@ -56,29 +57,26 @@ public class HomeController(
         if (!ModelState.IsValid)
         {
             model.Messages = await GetMessagesAsync(model.ConversationId, cancellationToken);
-            return View(model);
+            return await ChatViewAsync(model, cancellationToken);
         }
         
         Conversation? conversation = null;
 
         try
         {
-            if (model.ConversationId.HasValue)
+            conversation = await PrepareConversationAsync(model, cancellationToken);
+            if (conversation is null)
             {
-                // If a conversation ID is provided, attempt to retrieve the existing conversation from the database.
-                conversation = await conversationManager.GetConversationAsync(model.ConversationId.Value, cancellationToken);
+                ModelState.AddModelError(nameof(model.Prompt), "Enter a prompt or reopen the conversation.");
+                model.Messages = await GetMessagesAsync(model.ConversationId, cancellationToken);
+                return await ChatViewAsync(model, cancellationToken);
             }
-
-            // If no existing conversation is found, create a new conversation.
-            conversation ??= conversationManager.CreateConversation();
-            
-            await conversationManager.AddMessageAsync(conversation, "user", model.Prompt, cancellationToken);
 
             var response = await ollamaService.AskAsync(
                 ToOllamaMessages(conversation),
                 model.SelectedModel,
                 model.PromptPreset,
-                cancellationToken);
+                cancellationToken, model.Think);
 
             await conversationManager.AddMessageAsync(conversation, "assistant", response, cancellationToken);
             return RedirectToAction(nameof(Index), new { conversationId = conversation.Id });
@@ -101,7 +99,32 @@ public class HomeController(
             ? await GetMessagesAsync(model.ConversationId, cancellationToken)
             : ToViewModels(conversation.Messages);
 
-        return View(model);
+        return await ChatViewAsync(model, cancellationToken);
+    }
+
+    // A blank submission may only resume the unanswered message that was shown on page load.
+    private async Task<Conversation?> PrepareConversationAsync(ChatViewModel model, CancellationToken cancellationToken)
+    {
+        var conversation = model.ConversationId is int id
+            ? await conversationManager.GetConversationAsync(id, cancellationToken)
+            : null;
+
+        if (string.IsNullOrWhiteSpace(model.Prompt))
+        {
+            var last = conversation?.Messages.MaxBy(message => message.Id);
+            return last is { Role: "user" } && last.Id == model.PendingMessageId &&
+                   !string.IsNullOrWhiteSpace(last.Content) ? conversation : null;
+        }
+
+        conversation ??= conversationManager.CreateConversation();
+        await conversationManager.AddMessageAsync(conversation, "user", model.Prompt, cancellationToken);
+        return conversation;
+    }
+
+    private async Task<ViewResult> ChatViewAsync(ChatViewModel model, CancellationToken cancellationToken)
+    {
+        model.History = await conversationManager.ListConversationsAsync(cancellationToken);
+        return View("Index", model);
     }
 
     /// <summary>
@@ -126,19 +149,13 @@ public class HomeController(
 
         try
         {
-            Conversation? conversation = null;
-            
-            if (model.ConversationId.HasValue)
-            {
-                conversation = await conversationManager.GetConversationAsync(model.ConversationId.Value, cancellationToken);
-            }
-
+            var conversation = await PrepareConversationAsync(model, cancellationToken);
             if (conversation is null)
             {
-                conversation = conversationManager.CreateConversation();
+                Response.StatusCode = StatusCodes.Status400BadRequest;
+                await Response.WriteAsync("Enter a prompt or reopen the conversation.", cancellationToken);
+                return;
             }
-
-            await conversationManager.AddMessageAsync(conversation, "user", model.Prompt, cancellationToken);
 
             Response.ContentType = "text/plain; charset=utf-8";
             Response.Headers.CacheControl = "no-cache";
@@ -152,7 +169,7 @@ public class HomeController(
                                ToOllamaMessages(conversation),
                                model.SelectedModel,
                                model.PromptPreset,
-                               cancellationToken))
+                               cancellationToken, model.Think))
             {
                 response.Append(chunk);
                 await Response.WriteAsync(chunk, cancellationToken);
@@ -267,6 +284,8 @@ public class HomeController(
             : new ChatViewModel
             {
                 ConversationId = conversation.Id,
+                PendingMessageId = conversation.Messages.MaxBy(message => message.Id) is { Role: "user" } last
+                    ? last.Id : null,
                 Messages = ToViewModels(conversation.Messages)
             };
     }

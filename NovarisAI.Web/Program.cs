@@ -22,7 +22,8 @@ builder.Services.AddScoped<IConversationManager, ConversationManager>();
 builder.Services.Configure<OllamaOptions>(
     builder.Configuration.GetSection(OllamaOptions.SectionName));
 
-var dataDirectory = Path.Combine(builder.Environment.ContentRootPath, "Data");
+var dataDirectory = builder.Configuration["Novaris:DataDirectory"]
+    ?? Path.Combine(builder.Environment.ContentRootPath, "Data");
 Directory.CreateDirectory(dataDirectory);
 
 builder.Services.AddDbContext<NovarisDbContext>(options =>
