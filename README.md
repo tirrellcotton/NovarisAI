@@ -188,4 +188,4 @@ dotnet watch --project NovarisAI.Web
 
 ## License
 
-No license has been specified for this repository. Add a license file before distributing or reusing the project outside your organization.
+Novaris AI is licensed under the [MIT License](LICENSE). Third-party libraries and fonts retain their original licenses.
