@@ -6,6 +6,12 @@ using NovarisAI.DataAccess.Contexts;
 using NovarisAI.Services;
 using NovarisAI.Web.Services;
 
+if (args is ["--backup-db" or "--verify-db", ..])
+{
+    Environment.ExitCode = DatabaseMaintenance.Run(args);
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
