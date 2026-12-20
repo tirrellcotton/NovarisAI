@@ -12,6 +12,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NovarisAI.DataAccess", "Nov
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NovarisAI.BusinessLogic", "NovarisAI.BusinessLogic\NovarisAI.BusinessLogic.csproj", "{663CE0AA-E42B-4453-8CE5-7509C9482A66}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NovarisAI.Launcher", "NovarisAI.Launcher\NovarisAI.Launcher.csproj", "{85DD1D20-D814-4BF5-B323-31BEB4E477AA}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -38,5 +40,9 @@ Global
 		{663CE0AA-E42B-4453-8CE5-7509C9482A66}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{663CE0AA-E42B-4453-8CE5-7509C9482A66}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{663CE0AA-E42B-4453-8CE5-7509C9482A66}.Release|Any CPU.Build.0 = Release|Any CPU
+		{85DD1D20-D814-4BF5-B323-31BEB4E477AA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{85DD1D20-D814-4BF5-B323-31BEB4E477AA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{85DD1D20-D814-4BF5-B323-31BEB4E477AA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{85DD1D20-D814-4BF5-B323-31BEB4E477AA}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

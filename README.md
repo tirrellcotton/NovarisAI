@@ -91,6 +91,10 @@ The assistant determines the model shown in the header. See the [assistant promp
 
 Paste document text, data, meeting transcripts, or research excerpts into the chat. These modes have no file upload, live web search, or audio transcription tools. For **Document Comparison**, label each version before pasting its text so the assistant can attribute changes correctly.
 
+## Standalone Windows installation
+
+Follow the [Windows installation guide](Documentation/Windows-Installation.md) to install Novaris AI outside the repository, migrate saved conversations, update the desktop shortcut, or roll back an update.
+
 ## Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
