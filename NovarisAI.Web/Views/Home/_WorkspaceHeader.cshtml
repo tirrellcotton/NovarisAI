@@ -1,13 +1,8 @@
 @model NovarisAI.Web.Models.ChatViewModel
 <header class="chat-header">
-    <div class="model-picker">
+    <div class="model-status">
         <partial name="_SidebarToggle" />
-        <select asp-for="SelectedModel" aria-label="Model" data-chat-model form="chat-form">
-            @foreach (var option in ChatModelOptions.All)
-            {
-                <option value="@option.Value" data-thinking="@(ChatModelOptions.SupportsThinking(option.Value) ? "true" : null)">@option.Name</option>
-            }
-        </select>
+        <span role="status"><span class="sr-only">Active model </span><span data-active-model>@Model.ActiveModel.Name</span></span>
     </div>
     <nav class="layout-options" aria-label="Workspace layout">
         <button type="button" data-view="chat" aria-describedby="tip-chat" aria-label="Chat" aria-pressed="true">

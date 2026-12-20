@@ -1,3 +1,4 @@
+import { initializeAssistantPicker } from "./modules/assistant-picker.js";
 import { initializeWorkspaceShell } from "./modules/workspace-shell.js";
 import { initializeConversationList } from "./modules/conversation-list.js";
 import { initializeWorkspacePanel } from "./modules/workspace-panel.js";
@@ -25,7 +26,8 @@ whenDocumentReady(() => {
     initializeConversationList();
     initializeWorkspacePanel();
     initializeSyntaxHighlighting();
-    initializePresetModelSelection();
+    initializeAssistantModel();
+    initializeAssistantPicker();
     initializeChatRequestState(highlightCodeBlocks);
 });
 
@@ -66,31 +68,19 @@ function watchSystemTheme(root: HTMLElement, toggle: HTMLButtonElement): void {
     });
 }
 
-function initializePresetModelSelection(): void {
-    const form = document.querySelector<HTMLFormElement>("[data-chat-request-form]");
-    const model = document.querySelector<HTMLSelectElement>("[data-chat-model]");
-    const preset = form?.querySelector<HTMLSelectElement>("[data-chat-preset]");
-
-    if (!model || !preset) return;
-
-    initializeReasoningOption(model);
-    preset.addEventListener("change", /** Apply defaults only when switching modes so manual choices survive. */ () => {
-        const defaultModel = preset.selectedOptions[0]?.dataset.defaultModel;
-        if (!defaultModel) return;
-        model.value = defaultModel;
-        model.dispatchEvent(new Event("change"));
-    });
-}
-
-/** Keep the user's choice across model changes on this page. */
-function initializeReasoningOption(model: HTMLSelectElement): void {
+/** Display the server-assigned model and retain the reasoning preference across assistants. */
+function initializeAssistantModel(): void {
+    const preset = document.querySelector<HTMLSelectElement>("[data-chat-preset]");
+    const model = document.querySelector<HTMLElement>("[data-active-model]");
     const option = document.querySelector<HTMLElement>("[data-reasoning]");
-    if (!option) return;
+    if (!preset || !model || !option) return;
 
     const refresh = () => {
-        option.hidden = model.selectedOptions[0]?.dataset.thinking !== "true";
+        const assistant = preset.selectedOptions[0];
+        model.textContent = assistant?.dataset.modelName ?? "";
+        option.hidden = assistant?.dataset.thinking !== "true";
     };
-    model.addEventListener("change", refresh);
+    preset.addEventListener("change", refresh);
     refresh();
 
     option.addEventListener("mouseenter", () => delete option.dataset.dismissed);

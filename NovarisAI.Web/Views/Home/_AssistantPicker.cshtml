@@ -1,0 +1,60 @@
+@using NovarisAI.Services
+@{
+    var icons = Url.Content("~/novaris/icons.svg");
+    var categories = new Dictionary<string, string>
+    {
+        ["General"] = "dashboard",
+        ["Writing"] = "terminal",
+        ["Analysis"] = "analytics",
+        ["Documents"] = "audit",
+        ["Business"] = "projects",
+        ["Learning"] = "network",
+        ["Development"] = "code"
+    };
+}
+<dialog id="assistant-picker" class="picker" aria-labelledby="picker-heading">
+    <header>
+        <h2 id="picker-heading">Choose an assistant</h2>
+        <button type="button" aria-label="Close assistant picker" data-close>
+            <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+        </button>
+    </header>
+    <label class="picker-search">
+        <svg class="line-icon" aria-hidden="true"><use href="@icons#nv-search"/></svg>
+        <input type="search" aria-label="Search assistants" placeholder="Search all assistants" autofocus />
+    </label>
+    <div class="picker-body">
+        <select class="picker-category" aria-label="Filter assistants"></select>
+        <div class="picker-filters" role="group" aria-label="Filter assistants">
+            <button type="button" data-category="All">All assistants <small>@AssistantCatalog.All.Count</small></button>
+            <button type="button" data-category="Favorites">Favorites <small></small></button>
+            <button type="button" data-category="Recent">Recent <small></small></button>
+            @foreach (var group in AssistantCatalog.All.GroupBy(mode => mode.Category))
+            {
+                <button type="button" data-category="@group.Key">
+                    <svg class="line-icon" aria-hidden="true"><use href="@icons#nv-@categories[group.Key]"/></svg>
+                    @group.Key <small>@group.Count()</small>
+                </button>
+            }
+        </div>
+        <div class="picker-results">
+            <h3 aria-live="polite" data-results></h3>
+            <p data-empty hidden></p>
+            @foreach (var mode in AssistantCatalog.All)
+            {
+                <div class="picker-row" data-mode="@mode.Preset" data-group="@mode.Category">
+                    <button type="button" data-choose>
+                        <strong>@mode.Name</strong>
+                        <span>@mode.Description</span>
+                        <small>@ChatModelOptions.DefaultFor(mode.Preset).Name</small>
+                    </button>
+                    <button type="button" data-favorite aria-label="Favorite @mode.Name">
+                        <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9Z"/>
+                        </svg>
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</dialog>

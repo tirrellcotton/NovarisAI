@@ -75,34 +75,214 @@ async function send(page, prompt) {
     await page.waitForURL(/conversationId=\d+/);
 }
 
-async function checkDefaults(page) {
-    const mode = page.locator('[data-chat-preset]');
-    const model = page.locator('[data-chat-model]');
-    assert.equal(await model.inputValue(), 'gemma4:e2b');
-    const coding = ['CSharpDeveloper', 'Frontend', 'PythonDeveloper', 'CodeReview',
-        'UnitTests', 'SoftwareArchitecture', 'SQL', 'Documentation'];
-    for (const [preset, expected] of [
-        ...coding.map(name => [name, 'qwen2.5-coder:7b']),
-        ['Math', 'phi4-mini-reasoning:3.8b'], ['AnalyticalReasoning', 'phi4'],
-        ['TechnicalProblemSolving', 'phi4'], ['General', 'gemma4:e2b']
-    ]) {
-        await model.selectOption('qwen2.5-coder:14b');
-        await mode.selectOption(preset);
-        assert.equal(await model.inputValue(), expected, preset);
-        assert.equal(await page.locator('[data-reasoning]').isVisible(), expected === 'gemma4:e2b', preset);
-        const name = await model.locator('option:checked').innerText();
-        assert.ok((await mode.locator('option:checked').innerText()).endsWith('(' + name + ')'), preset);
+const modes = [
+    ['General', 'gemma4:e2b', [
+        ['General', 0.6], ['Brainstorming', 0.8]
+    ]],
+    ['General', 'phi4', [['Planning', 0.3], ['DecisionMaking', 0.2]]],
+    ['Writing', 'gemma4:e2b', [
+        ['ProfessionalWriting', 0.5], ['CreativeWriting', 0.9], ['Proofreading', 0.1],
+        ['EmailAssistant', 0.5], ['Summarization', 0.2]
+    ]],
+    ['Writing', 'qwen2.5-coder:7b', [['TechnicalWriting', 0.4]]],
+    ['Analysis', 'phi4', [['DataAnalysis', 0.2], ['AnalyticalReasoning', 0.2], ['TechnicalProblemSolving', 0.2]]],
+    ['Analysis', 'phi4-mini-reasoning:3.8b', [['Math', 0.2], ['LogicalReasoning', 0.1]]],
+    ['Documents', 'phi4', [['DocumentAnalysis', 0.2], ['DocumentComparison', 0.1]]],
+    ['Documents', 'gemma4:e2b', [['DocumentSummarization', 0.2], ['InformationExtraction', 0.1]]],
+    ['Business', 'phi4', [
+        ['BusinessAnalyst', 0.3], ['ProjectManagement', 0.3], ['RequirementsAnalysis', 0.2], ['SwotAnalysis', 0.3]
+    ]],
+    ['Business', 'gemma4:e2b', [['MeetingNotes', 0.2], ['MarketingAssistant', 0.7]]],
+    ['Learning', 'gemma4:e2b', [
+        ['PersonalTutor', 0.5], ['StudyGuide', 0.4], ['QuizGenerator', 0.5], ['ExplainConcept', 0.4]
+    ]],
+    ['Learning', 'phi4', [['ResearchAssistant', 0.2]]],
+    ['Development', 'qwen2.5-coder:7b', [
+        ['CSharpDeveloper', 0.2], ['Frontend', 0.6], ['PythonDeveloper', 0.2],
+        ['UnitTests', 0.2], ['SQL', 0.2], ['Documentation', 0.6]
+    ]],
+    ['Development', 'qwen2.5-coder:14b', [['CodeReview', 0.2], ['SoftwareArchitecture', 0.2], ['Debugging', 0.1]]]
+];
+
+async function openCategory(page, category) {
+    await page.locator('.mode-trigger').click();
+    const mobile = page.getByRole('combobox', { name: 'Filter assistants' });
+    if (await mobile.isVisible()) {
+        await mobile.selectOption(category);
+        return;
     }
+    await page.locator(`#assistant-picker [data-category="${category}"]:visible`).click();
+}
+
+async function chooseMode(page, category, preset) {
+    await openCategory(page, category);
+    const choice = page.locator(`[data-mode="${preset}"] [data-choose]`);
+    const name = await choice.locator('strong').innerText();
+    const model = await choice.locator('small').innerText();
+    await choice.click();
+    assert.equal(await page.locator('[data-chat-preset]').inputValue(), preset);
+    assert.equal(await page.locator('[data-mode-label]').innerText(), name);
+    assert.equal(await page.locator('[data-active-model]').innerText(), model);
+}
+
+async function checkActiveModel(page, tag) {
+    const names = {
+        'gemma4:e2b': 'Gemma 4 E2B',
+        'phi4': 'Phi-4',
+        'phi4-mini-reasoning:3.8b': 'Phi-4 mini Reasoning',
+        'qwen2.5-coder:7b': 'Qwen Coder 7B',
+        'qwen2.5-coder:14b': 'Qwen Coder 14B'
+    };
+    const header = page.locator('[data-active-model]');
+    assert.ok(await header.isVisible(), tag);
+    assert.equal(await header.innerText(), names[tag], tag);
+}
+
+async function checkDefaults(page, requests) {
+    const prompts = new Set();
+    for (const [category, expected, entries] of modes) {
+        for (const [preset, temperature] of entries) {
+            await chooseMode(page, category, preset);
+            await checkActiveModel(page, expected);
+            assert.equal(await page.locator('[data-reasoning]').isVisible(), expected === 'gemma4:e2b', preset);
+            await send(page, 'Check ' + preset);
+            const request = requests.at(-1);
+            assert.equal(request.model, expected, preset);
+            assert.equal(request.think, expected === 'gemma4:e2b' ? true : undefined, preset);
+            assert.equal(request.options.temperature, temperature, preset);
+            const system = request.messages.filter(message => message.role === 'system');
+            assert.equal(system.length, 1, preset);
+            assert.match(system[0].content, /You are Novaris AI/, preset);
+            prompts.add(system[0].content);
+        }
+    }
+    assert.equal(prompts.size, 39);
+    assert.match(requests.at(-1).messages[0].content, /root cause analysis/i);
+    await chooseMode(page, 'Development', 'SoftwareArchitecture');
+    await openCategory(page, 'Recent');
+    const recent = page.locator('#assistant-picker [data-mode]:visible');
+    assert.deepEqual(await recent.evaluateAll(rows => rows.map(row => row.dataset.mode)),
+        ['SoftwareArchitecture', 'Debugging', 'CodeReview', 'Documentation', 'SQL']);
+    await page.keyboard.press('Escape');
+    console.log('Passed all 39 assistant defaults, temperatures, and distinct system prompts');
+}
+
+async function checkPicker(page) {
+    const trigger = page.locator('.mode-trigger');
+    const picker = page.getByRole('dialog');
+    const search = picker.getByRole('searchbox');
+    const choices = picker.locator('[data-choose]:visible');
+    const favorite = picker.getByRole('button', { name: 'Favorite Professional Writing', exact: true });
+    await page.locator('textarea[name=Prompt]').fill('Keep this draft');
+    await trigger.press('Enter');
+    assert.ok(await search.evaluate(el => el.matches(':focus-visible')));
+    await picker.locator('[data-category="All"]').click();
+    assert.equal(await choices.count(), 39);
+    await search.fill('No such assistant');
+    await picker.locator('[data-empty]').waitFor();
+    assert.equal(await choices.count(), 0);
+    await search.fill('  PROFESSIONAL WRITING  ');
+    assert.equal(await choices.count(), 1);
+    await favorite.click();
+    assert.equal(await favorite.getAttribute('aria-pressed'), 'true');
+    await choices.first().press('Enter');
+    assert.equal(await page.locator('[data-chat-preset]').inputValue(), 'ProfessionalWriting');
+    assert.equal(await page.locator('textarea[name=Prompt]').inputValue(), 'Keep this draft');
+    await page.reload();
+    await openCategory(page, 'Recent');
+    assert.ok(await choices.first().getByText('Professional Writing', { exact: true }).isVisible());
+    await picker.locator('[data-category="Favorites"]').click();
+    assert.equal(await choices.count(), 1);
+    assert.equal(await favorite.getAttribute('aria-pressed'), 'true');
+    await favorite.click();
+    await picker.locator('[data-empty]').waitFor();
+    assert.equal(await choices.count(), 0);
+    await picker.locator('[data-category="Writing"]').click();
+    await favorite.click();
+    await picker.getByRole('button', { name: 'Favorite Email Assistant' }).click();
+    await page.keyboard.press('Escape');
+    await picker.waitFor({ state: 'hidden' });
+    assert.ok(await trigger.evaluate(el => el.matches(':focus')));
+    console.log('Passed assistant search, keyboard navigation, draft preservation, favorites and recent selections');
+}
+
+async function checkPickerLayouts(page) {
+    const picker = page.getByRole('dialog');
+    for (const width of [1440, 390]) {
+        const height = width === 390 ? 844 : 960;
+        await page.setViewportSize({ width, height });
+        for (const theme of ['light', 'dark']) {
+            if (await page.locator('html').getAttribute('data-theme') !== theme) {
+                await page.locator('[data-theme-toggle]').click();
+            }
+            await page.reload();
+            assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
+            await page.locator('.mode-trigger').waitFor();
+            await page.mouse.move(0, 0);
+            const prefix = path.join(artifacts, `assistant-${width}-${theme}`);
+            await page.screenshot({ path: prefix + '-welcome.png' });
+            await openCategory(page, theme === 'light' ? 'Writing' : 'Business');
+            assert.equal(await picker.locator('[data-choose]:visible').count(), 6);
+            const box = await picker.boundingBox();
+            assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height);
+            assert.ok(await picker.evaluate(el => el.scrollWidth <= el.clientWidth));
+            await page.mouse.move(0, 0);
+            await page.screenshot({ path: prefix + '-picker.png' });
+            await picker.locator('[data-choose]:visible').first().click();
+            await checkActiveModel(page, theme === 'light' ? 'gemma4:e2b' : 'phi4');
+            console.log('Passed assistant layouts', width, theme);
+        }
+    }
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.reload();
+}
+
+async function checkInvalidMode(page, requests) {
+    const count = requests.length;
+    const stream = await page.locator('[data-chat-request-form]').getAttribute('data-stream-url');
+    await page.locator('[data-chat-preset]').evaluate(select => {
+        select.add(new Option('Invalid', '9999', false, true));
+    });
+    await page.locator('textarea[name=Prompt]').fill('Invalid mode');
+    const response = page.waitForResponse(res => res.url().endsWith(stream));
+    await page.locator('[data-chat-submit]').click();
+    assert.equal((await response).status(), 400);
+    await page.locator('[data-chat-request-error]').waitFor();
+    assert.equal(await page.locator('[data-chat-request-error]').innerText(), 'Select a supported assistant mode.');
+    assert.equal(requests.length, count);
+    await page.reload();
+}
+
+async function checkBlockedStorage(page, url) {
+    await page.addInitScript(() => {
+        Object.defineProperty(window, 'localStorage', {
+            get() { throw new DOMException('Storage blocked', 'SecurityError'); }
+        });
+    });
+    await page.goto(url);
+    await openCategory(page, 'Learning');
+    await page.locator('[data-mode="QuizGenerator"] [data-favorite]').click();
+    await page.locator('[data-category="Favorites"]').click();
+    await page.locator('[data-mode="QuizGenerator"] [data-choose]').click();
+    assert.equal(await page.locator('[data-chat-preset]').inputValue(), 'QuizGenerator');
+    console.log('Passed invalid-mode rejection and blocked browser storage');
 }
 
 async function checkHistory(page, requests) {
-    await page.locator('[data-chat-preset]').selectOption('General');
-    assert.equal(await page.locator('[data-chat-model]').inputValue(), 'gemma4:e2b');
-    await page.locator('[data-chat-model]').selectOption('qwen2.5-coder:7b');
+    await chooseMode(page, 'General', 'General');
+    await checkActiveModel(page, 'gemma4:e2b');
+    // A stale form must not override the model assigned to General.
+    await page.locator('[data-chat-request-form]').evaluate(form => {
+        const override = document.createElement('input');
+        override.type = 'hidden';
+        override.name = 'SelectedModel';
+        override.value = 'qwen2.5-coder:7b';
+        form.append(override);
+    });
     await send(page, modelPrompt);
-    assert.equal(requests[0].model, 'qwen2.5-coder:7b');
+    assert.equal(requests[0].model, 'gemma4:e2b');
     assert.equal(requests[0].stream, true);
-    assert.equal('think' in requests[0], false);
+    assert.equal(requests[0].think, true);
     const original = page.url();
     const links = page.locator('.recent-list a');
     await links.filter({ hasText: modelPrompt }).waitFor();
@@ -184,11 +364,11 @@ async function checkLayouts(page) {
             assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
             await page.locator('.thread pre').waitFor();
             await checkReasoningTip(page, width, theme);
-            await page.locator('[data-chat-model]').focus();
+            await page.locator('button[data-view=split]').focus();
             for (const name of ['Chat', 'Split View', 'Workspace']) {
                 const button = page.getByRole('button', { name, exact: true });
                 const tip = button.getByRole('tooltip');
-                await page.keyboard.press('Tab');
+                await page.keyboard.press(name === 'Chat' ? 'Shift+Tab' : 'Tab');
                 await tip.waitFor();
                 assert.ok(await button.evaluate(el => el.matches(':focus-visible')));
                 await page.keyboard.press('Escape');
@@ -220,21 +400,22 @@ async function checkLayouts(page) {
 
 async function checkStarters(page) {
     const prompt = page.locator('textarea[name=Prompt]');
-    const model = page.locator('[data-chat-model]');
-    for (const [name, text, mode] of [
-        ['Review code', 'Review this code and suggest improvements:', 'CodeReview'],
-        ['Plan a project', 'Help me design the architecture for ', 'SoftwareArchitecture'],
-        ['Write docs', 'Write clear documentation for ', 'Documentation']
+    for (const [name, text, mode, expected] of [
+        ['Review code', 'Review this code and suggest improvements:', 'CodeReview', 'qwen2.5-coder:14b'],
+        ['Plan a project', 'Help me plan a project to ', 'Planning', 'phi4'],
+        ['Summarize a document', 'Summarize this document:', 'DocumentSummarization', 'gemma4:e2b'],
+        ['Analyze data', 'Analyze this data for trends and outliers:', 'DataAnalysis', 'phi4'],
+        ['Improve writing', 'Improve this draft for a professional audience:', 'ProfessionalWriting', 'gemma4:e2b'],
+        ['Explain a concept', 'Explain this concept with an example:', 'ExplainConcept', 'gemma4:e2b']
     ]) {
         const button = page.getByRole('button', { name, exact: true });
         await button.click();
         assert.equal(await prompt.inputValue(), text);
         assert.equal(await page.locator('[data-chat-preset]').inputValue(), mode);
         await prompt.fill(text + 'my draft');
-        await model.selectOption('phi4');
         await button.click();
         assert.equal(await prompt.inputValue(), text);
-        assert.equal(await model.inputValue(), 'qwen2.5-coder:7b');
+        await checkActiveModel(page, expected);
         assert.ok(await prompt.evaluate(el => el.matches(':focus')));
     }
 }
@@ -343,7 +524,10 @@ async function verify(browser, url, requests) {
     page.on('pageerror', error => errors.push(error.message));
     await context.route('**/*', route => route.request().url().startsWith(url + '/') ? route.continue() : route.abort());
     await page.goto(url);
-    await checkDefaults(page);
+    assert.equal(await page.locator('select[data-chat-model], select[name=SelectedModel]').count(), 0);
+    await checkActiveModel(page, 'gemma4:e2b');
+    await checkPicker(page);
+    await checkPickerLayouts(page);
     await checkStarters(page);
     assert.equal(requests.length, 0);
     await page.locator('textarea[name=Prompt]').fill('Keep this draft');
@@ -371,6 +555,9 @@ async function verify(browser, url, requests) {
     await checkUnansweredPrompt(page, requests, 'Enter');
     await checkReplyMotion(page);
     await checkSidebarDelete(page);
+    await checkDefaults(page, requests);
+    await checkInvalidMode(page, requests);
+    await checkBlockedStorage(page, url);
     assert.deepEqual(errors, []);
     await context.close();
 }

@@ -1,3 +1,5 @@
+@using NovarisAI.Services
+@using NovarisAI.Core.Models
 @model NovarisAI.Web.Models.ChatViewModel
 @inject NovarisAI.Web.Services.IMarkdownRenderer MarkdownRenderer
 @{
@@ -5,6 +7,7 @@
     ViewData["Workspace"] = true;
 }
 @section Styles {
+    <link rel="stylesheet" href="~/css/assistant-picker.css" asp-append-version="true"/>
     <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true"/>
     <link rel="stylesheet" href="~/css/workspace-panel.css" asp-append-version="true"/>
 }
@@ -54,18 +57,21 @@
                     <span class="novaris-mark" aria-hidden="true"></span>
                     <h1>What are we working on?</h1>
                     <div class="starters">
-                        <button type="button" data-starter="Review this code and suggest improvements:" data-preset="CodeReview">
-                            <svg class="line-icon" aria-hidden="true"><use href="@(Url.Content("~/novaris/icons.svg"))#nv-code"/></svg>
-                            Review code
-                        </button>
-                        <button type="button" data-starter="Help me design the architecture for " data-preset="SoftwareArchitecture">
-                            <svg class="line-icon" aria-hidden="true"><use href="@(Url.Content("~/novaris/icons.svg"))#nv-network"/></svg>
-                            Plan a project
-                        </button>
-                        <button type="button" data-starter="Write clear documentation for " data-preset="Documentation">
-                            <svg class="line-icon" aria-hidden="true"><use href="@(Url.Content("~/novaris/icons.svg"))#nv-audit"/></svg>
-                            Write docs
-                        </button>
+                        @foreach (var (preset, title, icon) in new[]
+                        {
+                            (PromptPreset.DocumentSummarization, "Summarize a document", "audit"),
+                            (PromptPreset.DataAnalysis, "Analyze data", "analytics"),
+                            (PromptPreset.ProfessionalWriting, "Improve writing", "terminal"),
+                            (PromptPreset.Planning, "Plan a project", "projects"),
+                            (PromptPreset.ExplainConcept, "Explain a concept", "network"),
+                            (PromptPreset.CodeReview, "Review code", "code")
+                        })
+                        {
+                            <button type="button" data-starter="@AssistantCatalog.Get(preset).SuggestedPrompt" data-preset="@preset">
+                                <svg class="line-icon" aria-hidden="true"><use href="@(Url.Content("~/novaris/icons.svg"))#nv-@icon"/></svg>
+                                @title
+                            </button>
+                        }
                     </div>
                 </div>
                 <partial name="_Composer" model="Model" />
@@ -73,4 +79,5 @@
             <partial name="_WorkspacePanel" />
         </div>
     </main>
+    <partial name="_AssistantPicker" />
 </div>

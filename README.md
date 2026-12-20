@@ -1,6 +1,6 @@
 # Novaris AI
 
-Novaris AI is a local-first AI workspace built with ASP.NET Core MVC and [Ollama](https://ollama.com/). It provides a polished chat interface for coding, technical reasoning, analysis, documentation, and general-purpose assistance without sending prompts to a hosted AI provider.
+Novaris AI is a local-first AI workspace built with ASP.NET Core MVC and [Ollama](https://ollama.com/). Use it to write, analyze data, compare documents, plan projects, study, and develop software without sending prompts to a hosted AI provider.
 
 The app uses the Novaris Software Style, with the circular network logo, Aurelius Light and Orbital Dark themes, and locally served Space Grotesk, Inter, and JetBrains Mono fonts.
 
@@ -10,7 +10,7 @@ The app uses the Novaris Software Style, with the circular network logo, Aureliu
 - Streams responses into the chat interface.
 - Persists conversations and messages in a local SQLite database.
 - Renders model responses as sanitized Markdown with syntax highlighting.
-- Shows the default model for each assistant mode and lets you override it.
+- Automatically uses the recommended model for each assistant mode.
 - Follows the system color theme until the user chooses a theme, then remembers that choice in browser storage.
 - Uses a responsive ASP.NET Core MVC interface.
 
@@ -22,39 +22,39 @@ Hover over a layout button or press **Tab** to focus it and see a tooltip. Press
 
 ### Chat
 
-Choose an assistant mode in the composer. Its default model appears in parentheses and is selected in the header. New chats start in **General** with **Gemma 4 E2B**.
+New chats start in **General** with **Gemma 4 E2B**. Open the assistant picker in the composer to search 39 modes or browse seven categories. Star assistants to save them as favorites. The browser remembers favorites and your five most recent selections in local storage.
 
 If a saved chat ends with an unanswered prompt, reopen it and leave the composer empty. Click **Send** or press **Enter** with **Enter to send** enabled to retry without duplicating the prompt. Typing a new prompt sends it instead.
 
-Select **Review code**, **Plan a project**, or **Write docs** to replace the current draft and select the matching mode and default model. Clicking the same starter again resets the draft. You can edit the prompt before sending it.
+The welcome screen offers six starters. Select **Summarize a document**, **Analyze data**, **Improve writing**, **Plan a project**, **Explain a concept**, or **Review code** to activate the matching assistant and its assigned model. Each click replaces your draft with an editable prompt. Nothing is sent until you submit it.
 
-![Chat in Aurelius Light with the Chat tooltip, General mode and Gemma 4 E2B selected](Documentation/screenshots/chat-general.png)
+![Chat in Aurelius Light with six starter prompts and the General assistant](Documentation/screenshots/chat-general.png)
 
 ### Split View
 
 Split View follows the latest completed reply. Select **Open in workspace** on a particular reply to keep it in view during follow-up questions.
 
-Here, **Code Review** has selected **Qwen Coder 7B**. The model comparison stays open on the right while the conversation continues on the left. On screens up to 900 px wide, use the header to switch between the conversation and the response.
+Here, the model comparison stays open on the right while the conversation continues on the left. On screens up to 900 px wide, use the header to switch between the conversation and the response.
 
-![Split View in Orbital Dark with its tooltip, Code Review mode and a pinned comparison chart](Documentation/screenshots/split-code-review.png)
+![Split View in Orbital Dark with a pinned comparison chart](Documentation/screenshots/split-code-review.png)
 
 ### Workspace
 
 Use **Workspace** to read the selected response at full width. Press **Escape** to return to Chat once any tooltip is dismissed.
 
-![Workspace in Aurelius Light with its tooltip and the same comparison chart expanded to full width](Documentation/screenshots/workspace.png)
+![Workspace in Aurelius Light with the same comparison chart expanded to full width](Documentation/screenshots/workspace.png)
 
 The workspace displays sanitized Markdown and supports copying or inspecting the source. **Show chart** is available for simple two-column tables with 2–20 rows of nonnegative quantities in the same unit and at least one positive value. **Show table** restores the original data.
 
 ## Supported models
 
-The model selector currently supports these Ollama model tags. Install the models you plan to use before starting a conversation.
+Install the Ollama models assigned to the [assistant modes](#assistant-modes) you plan to use. Install all five to use every mode.
 
 | Model | Ollama tag | Best for |
 | --- | --- | --- |
 | Qwen Coder 7B | `qwen2.5-coder:7b` | Fast, lightweight coding questions and snippets. |
 | Qwen Coder 14B | `qwen2.5-coder:14b` | More involved implementation, debugging, and code reasoning. |
-| Gemma 4 E2B | `gemma4:e2b` | Everyday questions, explanations, drafting, and summaries. Default for General mode. |
+| Gemma 4 E2B | `gemma4:e2b` | Everyday questions, explanations, drafting, and summaries. Used by General mode. |
 | Phi-4 | `phi4` | Math, analysis, logic, and technical problem solving. |
 | Phi-4 mini Reasoning | `phi4-mini-reasoning:3.8b` | Lightweight reasoning for multi-step math and logic problems. |
 
@@ -68,14 +68,28 @@ Among the supported models, only Gemma 4 E2B offers an [Ollama thinking switch](
 
 ## Assistant modes
 
-Assistant modes add a focused system prompt to the selected model. The mode picker shows each default in parentheses. Switching modes selects that model automatically. You can override it in the header until you switch modes again.
+The assistant determines the model shown in the header. See the [assistant prompt reference](Documentation/Assistant-Prompts.md) for the shared instructions, specialized system prompts, model assignments, and temperatures for all 39 assistants.
 
-| Assistant mode | Default model |
-| --- | --- |
-| General | Gemma 4 E2B |
-| .NET Developer, Front End Developer, Python Developer, Code Review, Unit Tests, Software Architecture, Databases, Documentation | Qwen Coder 7B |
-| Math | Phi-4 mini Reasoning |
-| Analytical Reasoning, Technical Problem Solving | Phi-4 |
+![Writing assistants with two favorites in Aurelius Light](Documentation/screenshots/assistant-picker.png)
+
+| Category | Assistant modes | Assigned model |
+| --- | --- | --- |
+| General | General, Brainstorming | Gemma 4 E2B |
+| General | Planning, Decision Making | Phi-4 |
+| Writing | Professional Writing, Creative Writing, Proofreading, Email Assistant, Summarization | Gemma 4 E2B |
+| Writing | Technical Writing | Qwen Coder 7B |
+| Analysis | Data Analysis, Analytical Reasoning, Technical Problem Solving | Phi-4 |
+| Analysis | Math, Logical Reasoning | Phi-4 mini Reasoning |
+| Documents | Document Analysis, Document Comparison | Phi-4 |
+| Documents | Document Summarization, Information Extraction | Gemma 4 E2B |
+| Business | Business Analyst, Project Management, Requirements Analysis, SWOT Analysis | Phi-4 |
+| Business | Meeting Notes, Marketing Assistant | Gemma 4 E2B |
+| Learning | Personal Tutor, Study Guide, Quiz Generator, Explain a Concept | Gemma 4 E2B |
+| Learning | Research Assistant | Phi-4 |
+| Development | .NET Developer, Front End Developer, Python Developer, Unit Tests, Databases, Documentation | Qwen Coder 7B |
+| Development | Code Review, Software Architecture, Debugging | Qwen Coder 14B |
+
+Paste document text, data, meeting transcripts, or research excerpts into the chat. These modes have no file upload, live web search, or audio transcription tools. For **Document Comparison**, label each version before pasting its text so the assistant can attribute changes correctly.
 
 ## Prerequisites
 
@@ -114,7 +128,7 @@ Assistant modes add a focused system prompt to the selected model. The mode pick
    dotnet run --project NovarisAI.Web
    ```
 
-5. Open the HTTPS URL shown in the console, choose an assistant mode, and check that the selected model is installed.
+5. Open the HTTPS URL shown in the console, choose an assistant mode, and check that the model shown in the header is installed.
 
 ## Configuration
 
@@ -122,21 +136,22 @@ Ollama connection settings live in [`NovarisAI.Web/appsettings.json`](NovarisAI.
 
 ```json
 "Ollama": {
-  "BaseUrl": "http://localhost:11434",
-  "Model": "qwen2.5-coder:7b"
+  "BaseUrl": "http://localhost:11434"
 }
 ```
 
-`BaseUrl` is used to reach the local Ollama server. The app validates selections against its supported model list, so the selected model must also be installed in Ollama.
+`BaseUrl` is used to reach the local Ollama server. The server determines the model for each request from the assistant catalog.
 
 ## Project structure
 
 ```text
 NovarisAI.Core/       Shared models, configuration, and interfaces
-NovarisAI.Services/   Ollama client and assistant-mode prompts
+NovarisAI.Services/   Ollama client and assistant catalog
 NovarisAI.Web/        ASP.NET Core MVC application, UI, SQLite data access
 Documentation/        Project notes and setup guide
 ```
+
+[`AssistantCatalog.cs`](NovarisAI.Services/AssistantCatalog.cs) defines mode names, categories, descriptions, suggested prompts, model assignments, temperatures, and system instructions. [`PromptPreset.cs`](NovarisAI.Core/Models/PromptPreset.cs) defines the mode identifiers.
 
 At startup, the web app creates its SQLite database automatically at `NovarisAI.Web/Data/novaris.db`. This data stays on the local machine and is excluded from source control.
 
