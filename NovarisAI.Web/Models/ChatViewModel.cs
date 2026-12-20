@@ -14,9 +14,9 @@ public class ChatViewModel
     [BindNever]
     public IReadOnlyList<ConversationSummary> History { get; set; } = [];
 
-    [Required]
-    [Display(Name = "Model")]
-    public string SelectedModel { get; set; } = ChatModelOptions.DefaultModel;
+    // The assistant determines the model even when an older client posts a model override.
+    [BindNever]
+    public ChatModelOption ActiveModel => ChatModelOptions.DefaultFor(PromptPreset);
 
     [Display(Name = "Assistant mode")]
     public NovarisAI.Core.Models.PromptPreset PromptPreset { get; set; } =
@@ -24,7 +24,7 @@ public class ChatViewModel
 
     public bool Reasoning { get; set; } = true;
 
-    public bool? Think => ChatModelOptions.SupportsThinking(SelectedModel) ? Reasoning : null;
+    public bool? Think => ChatModelOptions.SupportsThinking(ActiveModel.Value) ? Reasoning : null;
 
     public int? PendingMessageId { get; set; }
 

@@ -74,7 +74,7 @@ public class HomeController(
 
             var response = await ollamaService.AskAsync(
                 ToOllamaMessages(conversation),
-                model.SelectedModel,
+                model.ActiveModel.Value,
                 model.PromptPreset,
                 cancellationToken, model.Think);
 
@@ -143,7 +143,7 @@ public class HomeController(
         if (!ModelState.IsValid)
         {
             Response.StatusCode = StatusCodes.Status400BadRequest;
-            await Response.WriteAsync("Enter a prompt before sending the request.", cancellationToken);
+            await Response.WriteAsync(ChatValidationMessage(), cancellationToken);
             return;
         }
 
@@ -167,7 +167,7 @@ public class HomeController(
             // they are received.
             await foreach (var chunk in ollamaService.AskStreamAsync(
                                ToOllamaMessages(conversation),
-                               model.SelectedModel,
+                               model.ActiveModel.Value,
                                model.PromptPreset,
                                cancellationToken, model.Think))
             {
@@ -238,23 +238,23 @@ public class HomeController(
     }
 
     /// <summary>
-    /// Validates the selected model and prompt preset in the provided ChatViewModel. If either is invalid,
-    /// adds a model error to the ModelState.
+    /// Rejects unsupported assistants before creating a conversation or sending a request.
     /// </summary>
     /// <param name="model">The ChatViewModel to validate.</param>
     private void ValidateChatOptions(ChatViewModel model)
     {
-        if (!ChatModelOptions.IsSupported(model.SelectedModel))
-        {
-            ModelState.AddModelError(
-                nameof(model.SelectedModel),
-                "Select a supported model.");
-        }
-
         if (!Enum.IsDefined(model.PromptPreset))
         {
             ModelState.AddModelError(nameof(model.PromptPreset), "Select a supported assistant mode.");
         }
+    }
+
+    private string ChatValidationMessage()
+    {
+        if (ModelState[nameof(ChatViewModel.PromptPreset)]?.Errors.Count > 0)
+            return "Select a supported assistant mode.";
+
+        return "Enter a prompt before sending the request.";
     }
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
