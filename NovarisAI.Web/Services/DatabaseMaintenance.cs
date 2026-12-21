@@ -1,9 +1,26 @@
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using NovarisAI.DataAccess.Contexts;
 
 namespace NovarisAI.Web.Services;
 
 internal static class DatabaseMaintenance
 {
+    // EnsureCreated only initializes empty databases. Upgrade existing profiles
+    // additively so older builds can still read their conversations after rollback.
+    internal static Task EnsureAttachmentSchemaAsync(this NovarisDbContext context) =>
+        context.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS MessageAttachments (
+                Id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                ConversationMessageId INTEGER NOT NULL REFERENCES ConversationMessages(Id) ON DELETE CASCADE,
+                FileName TEXT NOT NULL,
+                SizeBytes INTEGER NOT NULL,
+                ExtractedText TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS IX_MessageAttachments_ConversationMessageId
+                ON MessageAttachments (ConversationMessageId);
+            """);
+
     public static int Run(string[] args)
     {
         try
@@ -75,11 +92,20 @@ internal static class DatabaseMaintenance
             throw new InvalidDataException();
     }
 
-    private static (long Conversations, long Messages) ReadCounts(
+    private static (long Conversations, long Messages, long? Attachments) ReadCounts(
         SqliteConnection database, SqliteTransaction? transaction = null)
     {
         using var command = database.CreateCommand();
         command.Transaction = transaction;
+        // Older databases are backed up before the first launch upgrades their schema.
+        command.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='MessageAttachments'";
+        long? attachments = null;
+        if (command.ExecuteScalar() is not null)
+        {
+            command.CommandText = "SELECT COUNT(*) FROM MessageAttachments";
+            attachments = (long)command.ExecuteScalar()!;
+        }
+
         command.CommandText = """
             SELECT (SELECT COUNT(*) FROM Conversations),
                    (SELECT COUNT(*) FROM ConversationMessages)
@@ -88,7 +114,7 @@ internal static class DatabaseMaintenance
         if (!reader.Read())
             throw new InvalidDataException();
 
-        return (reader.GetInt64(0), reader.GetInt64(1));
+        return (reader.GetInt64(0), reader.GetInt64(1), attachments);
     }
 
     private static void VerifyIntegrity(SqliteConnection database)

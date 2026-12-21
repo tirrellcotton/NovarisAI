@@ -25,6 +25,20 @@ function Assert-TestInstall {
     if ($LASTEXITCODE) { throw 'Conversation was lost.' }
 }
 
+function Assert-TestAttachment {
+    param([string]$Database)
+    $check = @'
+const db = new (require('node:sqlite').DatabaseSync)(process.argv[1], { readOnly: true });
+const attachment = db.prepare('SELECT * FROM MessageAttachments WHERE ConversationMessageId=1').get();
+if (attachment?.FileName !== 'example.py' || attachment.SizeBytes !== 8 || attachment.ExtractedText !== 'print(1)') {
+    process.exit(1);
+}
+db.close();
+'@
+    & node --no-warnings -e $check $Database
+    if ($LASTEXITCODE) { throw 'Test attachment was lost or modified.' }
+}
+
 function Test-DeploymentConflict {
     $paths = New-NovarisPaths $testRoot $desktop $testRoot
     $lock = [IO.File]::Open($paths.DeploymentLock, 'OpenOrCreate', 'ReadWrite', 'None')
@@ -145,6 +159,8 @@ try {
     if ($LASTEXITCODE) { throw 'Could not seed test profile.' }
     $fixture = @'
 const db = new (require('node:sqlite').DatabaseSync)(process.argv[1]);
+// Recreate the pre-attachment schema before migration.
+db.exec('DROP TABLE MessageAttachments');
 db.exec("INSERT INTO Conversations VALUES (1,datetime('now'),datetime('now'))");
 db.exec("INSERT INTO ConversationMessages(Id,ConversationId,Role,Content,CreatedUtc) VALUES (1,1,'user','Test conversation',datetime('now'))");
 db.close();
@@ -154,18 +170,31 @@ db.close();
     $original = (Get-FileHash $first.LegacyDb).Hash
     Invoke-NovarisDeployment $first Install
     Assert-TestInstall $first
+    $installedDb = Join-Path $first.Data 'novaris.db'
+    $attachment = @'
+const db = new (require('node:sqlite').DatabaseSync)(process.argv[1]);
+db.exec("INSERT INTO MessageAttachments(ConversationMessageId,FileName,SizeBytes,ExtractedText) VALUES (1,'example.py',8,'print(1)')");
+db.close();
+'@
+    & node --no-warnings -e $attachment $installedDb
+    if ($LASTEXITCODE) { throw 'Legacy database did not support attachments after installation.' }
     Test-DeploymentConflict
     Test-ParallelChecks $first
     Test-LauncherEndpoints $first
     if ((Get-FileHash $first.LegacyDb).Hash -ne $original) { throw 'Source database changed.' }
     Set-Content -LiteralPath $first.LegacyDb -Value 'Invalid database'
-    Invoke-NovarisDeployment (New-TestDeployment) Update
+    $update = New-TestDeployment
+    Invoke-NovarisDeployment $update Update
+    Assert-TestAttachment (Join-Path $update.Backup 'novaris.db')
+    Assert-TestAttachment $installedDb
     Test-NovarisRollback
+    Assert-TestAttachment $installedDb
     $last = New-NovarisPaths $testRoot $desktop $testRoot
     Assert-TestInstall $last
     Invoke-NovarisDeployment $last Uninstall
     if ((Test-Path $last.App) -or (Test-Path $last.DesktopLink)) { throw 'Uninstall incomplete.' }
     if (!(Test-Path (Join-Path $last.Data 'novaris.db'))) { throw 'Uninstall removed user data.' }
+    Assert-TestAttachment $installedDb
     Write-Host 'Install, migration, update and uninstall checks passed.'
 } finally {
     $env:LOCALAPPDATA = $oldLocal

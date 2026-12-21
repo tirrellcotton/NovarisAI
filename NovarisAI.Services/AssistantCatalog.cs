@@ -128,7 +128,7 @@ public static class AssistantCatalog
             Prioritize accuracy, usability, and maintainability.
             """),
 
-        new(PromptPreset.DataAnalysis, "Analysis", "Data Analysis", "Find trends, outliers, and insights in pasted data.",
+        new(PromptPreset.DataAnalysis, "Analysis", "Data Analysis", "Find trends, outliers, and insights in supplied data.",
             "Analyze this data for trends and outliers:", Phi, 0.2,
             """
             You are a data analyst specializing in interpreting data, identifying patterns, and communicating actionable insights.

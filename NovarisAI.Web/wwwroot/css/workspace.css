@@ -342,6 +342,60 @@
 }
 
 .composer:focus-within { border-color: var(--nv-primary); }
+.chat__form:has(.attachment-list:not(:empty)) { max-height: 72%; }
+.attachment-list { max-height: 100px; overflow-y: auto; }
+.attachment-list button:focus-visible { outline-offset: -4px; }
+.composer.is-dropping { outline: 2px dashed var(--nv-primary); background: var(--selected); }
+.attach-picker, .attachment-list button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  color: var(--nv-muted);
+  border: 0;
+  border-radius: var(--nv-radius);
+  background: transparent;
+  cursor: pointer;
+}
+.attach-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.attach-picker:focus-within { outline: 2px solid var(--nv-focus); }
+.attach-picker:hover, .attachment-list button:hover { color: var(--nv-primary); background: var(--selected); }
+.attachment-list, .message-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nv-space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: .8125rem;
+}
+.message-files { justify-self: end; justify-content: end; max-width: 90%; }
+.attachment-list li, .message-files li {
+  display: flex;
+  gap: var(--nv-space-2);
+  align-items: center;
+  background: var(--nv-surface-raised);
+  border: var(--line);
+  border-radius: var(--nv-radius);
+  max-width: 100%;
+  padding-left: var(--nv-space-3);
+}
+.message-files li { padding: var(--nv-space-2) var(--nv-space-3); overflow-wrap: anywhere; }
+.attachment-list bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.attachment-list small { color: var(--nv-muted); white-space: nowrap; }
+.attachment-list button { font-size: 1.25rem; }
+.attachment-note { font-size: .8125rem; color: var(--nv-muted); margin-block: var(--nv-space-2); }
+.attachment-list:empty + .attachment-note { display: none; }
+.chat__validation { overflow-wrap: anywhere; }
 .chat__textarea {
   width: 100%;
   resize: vertical;

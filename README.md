@@ -89,7 +89,17 @@ The assistant determines the model shown in the header. See the [assistant promp
 | Development | .NET Developer, Front End Developer, Python Developer, Unit Tests, Databases, Documentation | Qwen Coder 7B |
 | Development | Code Review, Software Architecture, Debugging | Qwen Coder 14B |
 
-Paste document text, data, meeting transcripts, or research excerpts into the chat. These modes have no file upload, live web search, or audio transcription tools. For **Document Comparison**, label each version before pasting its text so the assistant can attribute changes correctly.
+You can paste text or attach files in any assistant mode. For **Document Comparison**, give each version a distinct filename. Live web search and audio transcription are unavailable.
+
+## Attach files
+
+Use the paperclip or drop files onto the composer. Review the names and sizes, remove any files you don't want to send, then type a question and send it. For example, attach `report.py` and `input.csv` and ask which columns the script requires.
+
+- Text and source files must use UTF-8. Supported extensions are `.txt`, `.md`, `.cs`, `.cshtml`, `.py`, `.js`, `.ts`, `.html`, `.css`, `.json`, `.sql`, `.xml` and `.csv`.
+- Documents can be text PDFs (up to 200 pages), Word `.docx`, Excel `.xlsx` or PowerPoint `.pptx`. The reader extracts body paragraphs, worksheet values and slide text. It uses saved formula results without recalculating them. PDF layout and complex tables can lose formatting. Scans, images, encrypted documents and macro-enabled formats are unsupported.
+- Send up to five files per message, 10 MiB each and 25 MiB combined. The chat accepts 16,000 extracted characters across its files. If a batch exceeds the limit, send a shorter excerpt or start a new chat. Actual model context depends on the Ollama configuration and conversation length.
+- Files are read as reference material. Novaris AI does not run uploaded code. Only use trusted documents and review model answers, since file contents may contain misleading instructions.
+- Novaris AI saves filenames, sizes and extracted text with the message for follow-ups and retries. It sends filenames and text to the configured Ollama endpoint with chat history. The original upload is not retained. Deleting a chat removes its attachment records from the active database. Older backups may still contain the text.
 
 ## Standalone Windows installation
 
@@ -195,3 +205,5 @@ dotnet watch --project NovarisAI.Web
 ## License
 
 Novaris AI is licensed under the [MIT License](LICENSE). Third-party libraries and fonts retain their original licenses.
+
+PDF extraction uses [PdfPig](https://github.com/UglyToad/PdfPig) under [Apache 2.0](NovarisAI.Web/ThirdParty/PdfPig/LICENSE) with [third-party notices](NovarisAI.Web/ThirdParty/PdfPig/NOTICES.txt). The pinned prerelease contains the [upstream recursion fix](https://github.com/UglyToad/PdfPig/commit/d1d74b19f2b4714ead5eef364fea51ee51a21e0b). Review the pin when a stable release includes the fix. The app reads PDFs in a child process with a 15-second timeout and 256 MiB managed heap limit. This is a reliability precaution, not an OS sandbox.

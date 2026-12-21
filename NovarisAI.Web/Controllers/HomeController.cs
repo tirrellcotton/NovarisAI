@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
+using NovarisAI.BusinessLogic;
 using NovarisAI.Core.Interfaces;
 using NovarisAI.Core.Models;
 using NovarisAI.Web.Models;
@@ -11,6 +12,7 @@ namespace NovarisAI.Web.Controllers;
 public class HomeController(
     IOllamaService ollamaService,
     IConversationManager conversationManager,
+    AttachmentManager attachmentManager,
     IMarkdownRenderer markdownRenderer) : Controller
 {
     /// <summary>
@@ -50,6 +52,7 @@ public class HomeController(
     /// <returns>An IActionResult representing the result of the action.</returns>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequestSizeLimit(27 * 1024 * 1024)]
     public async Task<IActionResult> Index(ChatViewModel model, CancellationToken cancellationToken)
     {
         ValidateChatOptions(model);
@@ -81,6 +84,10 @@ public class HomeController(
             await conversationManager.AddMessageAsync(conversation, "assistant", response, cancellationToken);
             return RedirectToAction(nameof(Index), new { conversationId = conversation.Id });
         }
+        catch (AttachmentException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+        }
         catch (TaskCanceledException)
         {
             ModelState.AddModelError(string.Empty, "The request was canceled or timed out.");
@@ -109,6 +116,8 @@ public class HomeController(
             ? await conversationManager.GetConversationAsync(id, cancellationToken)
             : null;
 
+        var sources = model.Files.Select(file => new AttachmentSource(file.FileName, file.Length, file.OpenReadStream)).ToList();
+        var attachments = await attachmentManager.ReadAsync(sources, conversation, model.Prompt, cancellationToken);
         if (string.IsNullOrWhiteSpace(model.Prompt))
         {
             var last = conversation?.Messages.MaxBy(message => message.Id);
@@ -117,7 +126,7 @@ public class HomeController(
         }
 
         conversation ??= conversationManager.CreateConversation();
-        await conversationManager.AddMessageAsync(conversation, "user", model.Prompt, cancellationToken);
+        await conversationManager.AddMessageAsync(conversation, "user", model.Prompt, cancellationToken, attachments);
         return conversation;
     }
 
@@ -135,6 +144,7 @@ public class HomeController(
     /// <param name="cancellationToken"></param>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequestSizeLimit(27 * 1024 * 1024)]
     public async Task Stream(ChatViewModel model, CancellationToken cancellationToken)
     {
         ValidateChatOptions(model);
@@ -160,6 +170,7 @@ public class HomeController(
             Response.ContentType = "text/plain; charset=utf-8";
             Response.Headers.CacheControl = "no-cache";
             Response.Headers["X-Conversation-Id"] = conversation.Id.ToString();
+            Response.Headers["X-Pending-Message-Id"] = conversation.Messages.Max(message => message.Id).ToString();
 
             var response = new StringBuilder();
 
@@ -181,6 +192,12 @@ public class HomeController(
                 await conversationManager.AddMessageAsync(conversation, "assistant", response.ToString(), 
                     cancellationToken);
             }
+        }
+        catch (AttachmentException ex)
+        {
+            Response.StatusCode = StatusCodes.Status400BadRequest;
+            Response.ContentType = "text/plain; charset=utf-8";
+            await Response.WriteAsync(ex.Message, cancellationToken);
         }
         catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
         {
@@ -314,11 +331,7 @@ public class HomeController(
     {
         return conversation.Messages
             .OrderBy(message => message.Id)
-            .Select(message => new OllamaMessage
-            {
-                Role = message.Role,
-                Content = message.Content
-            })
+            .Select(AttachmentManager.ToModelMessage)
             .ToList();
     }
 
@@ -336,7 +349,8 @@ public class HomeController(
             .Select(message => new ChatMessageViewModel
             {
                 Role = message.Role,
-                Content = message.Content
+                Content = message.Content,
+                Attachments = message.Attachments.OrderBy(a => a.Id).Select(a => a.FileName).ToList()
             })
             .ToList();
     }

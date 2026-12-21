@@ -37,6 +37,10 @@ function localOllama(requests) {
             return response.writeHead(503).end();
         }
         const content = prompt === modelPrompt ? comparison : 'Example command\n\n```sh\ndotnet build NovarisAI.slnx\n```';
+        if (!payload.stream) {
+            response.writeHead(200, { 'Content-Type': 'application/json' });
+            return response.end(JSON.stringify({ message: { role: 'assistant', content }, done: true }));
+        }
         response.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
         for (const part of [content.slice(0, 10), content.slice(10)]) {
             response.write(JSON.stringify({ message: { role: 'assistant', content: part }, done: false }) + '\n');
@@ -579,6 +583,7 @@ async function main() {
         assert.ok(existsSync(path.join(data, 'novaris.db')), 'Expected isolated database before sending prompts');
         browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
         await verify(browser, url, requests);
+        await require('./attachments.playwright.cjs')(browser, url, requests, send, path.join(data, 'novaris.db'), artifacts);
         console.log('Passed workspace checks');
     } finally {
         app.kill();

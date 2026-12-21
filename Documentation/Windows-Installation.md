@@ -44,6 +44,8 @@ The development and installed databases are independent after this copy. Changes
 
 Treat backups as private chat data. Each update can retain a complete application copy and database snapshot. Review old backups for disk usage. The original development files also remain on disk.
 
+The first launch after upgrading adds a table for [file attachments](../README.md#attach-files) to existing databases. It preserves existing messages. Database snapshots include filenames, sizes and extracted text. Deleting a chat leaves earlier backups intact. Original uploaded files are outside the backup. Builds predating attachments cannot display or send the saved file context.
+
 ## Update
 
 Finish active requests and save drafts. From the repository root at the desired revision, run the update script.
@@ -110,7 +112,7 @@ The uninstaller stops the installed server and archives the application and desk
 
 Run `pwsh -NoProfile -File .\Scripts\Test-NovarisAI.ps1` from the repository root with Node.js 24 available and port 58318 free. The suite publishes a Windows package and uses a temporary desktop, an isolated profile and a synthetic conversation. It checks the following behaviors.
 
-- Install, migration, update, rollback after a deliberately broken package, and uninstall preserve the test conversation.
+- Install, migration, update, rollback after a deliberately broken package, and uninstall preserve the test conversation. The test starts with a database without attachments and verifies an attachment survives backup, update, rollback and uninstall.
 - A competing deployment stops before creating a backup. Parallel startup checks finish without leaving a server running.
 - The launcher preserves the Ollama URL prefix, reuses the installed server and rejects another listener serving the same page title.
 - Timeout cleanup stops a test process and its child.

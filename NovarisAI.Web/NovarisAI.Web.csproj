@@ -25,6 +25,7 @@
     </ItemGroup>
 
     <ItemGroup>
+      <Content Include="ThirdParty/PdfPig/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
       <_ContentIncludedByDefault Remove="Views\Chat\Index.cshtml" />
     </ItemGroup>
 
