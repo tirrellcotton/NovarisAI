@@ -25,6 +25,97 @@ function Assert-TestInstall {
     if ($LASTEXITCODE) { throw 'Conversation was lost.' }
 }
 
+function Test-DeploymentConflict {
+    $paths = New-NovarisPaths $testRoot $desktop $testRoot
+    $lock = [IO.File]::Open($paths.DeploymentLock, 'OpenOrCreate', 'ReadWrite', 'None')
+    try {
+        Invoke-NovarisDeployment $paths Update
+        throw 'Concurrent deployment accepted.'
+    } catch {
+        if ($_.Exception.Message -notlike 'Cannot acquire the deployment lock*') { throw }
+        if (Test-Path $paths.Backup) { throw 'Contended update modified backups.' }
+    } finally { $lock.Dispose() }
+}
+
+function Test-ParallelChecks {
+    param($Paths)
+    $exe = Join-Path $Paths.App 'NovarisAI.Launcher.exe'
+    $checks = 1..2 | ForEach-Object {
+        Start-Process $exe -ArgumentList '--check' -PassThru -WindowStyle Hidden
+    }
+    foreach ($check in $checks) { Wait-NovarisLauncher $check '--check' }
+    $listeners = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+    if ($listeners.Port -contains 58318) { throw 'Check left a running server.' }
+}
+
+function Test-LauncherEndpoints {
+    param($Paths)
+    $fixture = Join-Path $testRoot 'fixture.cjs'
+    Set-Content -LiteralPath $fixture -Value @'
+const fs = require('node:fs');
+const child = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)']);
+const server = require('node:http').createServer((req, res) => {
+    fs.appendFileSync('requests.txt', req.url + '\n');
+    res.end(req.url === '/ollama/api/version' ? '{"version":"test"}' : '<title>Chat workspace · Novaris AI</title>');
+});
+server.listen(0, '127.0.0.1', () => fs.writeFileSync('fixture.json',
+    JSON.stringify({ port: server.address().port, child: child.pid })));
+'@
+    $mock = Start-Process node -WorkingDirectory $testRoot -ArgumentList 'fixture.cjs' -WindowStyle Hidden -PassThru
+    $config = Join-Path $Paths.Config 'appsettings.json'
+    $originalConfig = [IO.File]::ReadAllText($config)
+    $port = $env:NOVARIS_LAUNCHER_PORT
+    try {
+        $info = Join-Path $testRoot 'fixture.json'
+        for ($i = 0; $i -lt 100 -and !(Test-Path $info); $i++) { Start-Sleep -Milliseconds 100 }
+        $settings = Get-Content $info -Raw | ConvertFrom-Json
+        $child = Get-Process -Id $settings.child
+        $url = "http://127.0.0.1:$($settings.port)/ollama/"
+        Set-Content $config (@{ Ollama = @{ BaseUrl = $url } } | ConvertTo-Json)
+        Invoke-NovarisLauncher $Paths.App '--check'
+        if ((Get-Content (Join-Path $testRoot 'requests.txt') -First 1) -ne '/ollama/api/version') {
+            throw 'Launcher discarded the Ollama base path.'
+        }
+        Test-ListenerOwnership $Paths $settings.port
+        try { Wait-NovarisLauncher $mock '--check' 1 }
+        catch {
+            if ($_.Exception.Message -notlike 'Launcher timed out*') { throw }
+            if (!$mock.HasExited -or !$child.HasExited) { throw 'Timed out process tree survived.' }
+            return
+        }
+        throw 'Missing launcher timeout.'
+    } finally {
+        if (!$mock.HasExited) { $mock.Kill($true) }
+        $env:NOVARIS_LAUNCHER_PORT = $port
+        [IO.File]::WriteAllText($config, $originalConfig)
+    }
+}
+
+function Test-ListenerOwnership {
+    param($Paths, $MockPort)
+    $web = Join-Path $Paths.App 'NovarisAI.Web.exe'
+    $server = Start-Process $web -WorkingDirectory $Paths.App -WindowStyle Hidden -PassThru `
+        -ArgumentList "--urls http://localhost:58318 --Novaris:DataDirectory `"$($Paths.Data)`""
+    try {
+        for ($i = 0; $i -lt 100; $i++) {
+            try { Invoke-WebRequest 'http://localhost:58318/' -TimeoutSec 2 | Out-Null; break }
+            catch { if ($server.HasExited) { throw }; Start-Sleep -Milliseconds 100 }
+        }
+        if ($i -eq 100) { throw 'Test server did not start.' }
+        Invoke-NovarisLauncher $Paths.App '--check'
+        if ($server.HasExited) { throw 'Reused server was stopped.' }
+        $env:NOVARIS_LAUNCHER_PORT = $MockPort
+        try { Invoke-NovarisLauncher $Paths.App '--check' }
+        catch {
+            if ($_.Exception.Message -notlike 'Launcher failed during*') { throw }
+            return
+        }
+        throw 'Launcher accepted an unrelated listener with the same title.'
+    } finally {
+        if (!$server.HasExited) { $server.Kill(); $server.WaitForExit() }
+    }
+}
+
 function Test-NovarisRollback {
     $paths = New-TestDeployment
     Rename-Item -LiteralPath (Join-Path $paths.Stage 'NovarisAI.Launcher.exe') -NewName 'missing.exe'
@@ -63,6 +154,9 @@ db.close();
     $original = (Get-FileHash $first.LegacyDb).Hash
     Invoke-NovarisDeployment $first Install
     Assert-TestInstall $first
+    Test-DeploymentConflict
+    Test-ParallelChecks $first
+    Test-LauncherEndpoints $first
     if ((Get-FileHash $first.LegacyDb).Hash -ne $original) { throw 'Source database changed.' }
     Set-Content -LiteralPath $first.LegacyDb -Value 'Invalid database'
     Invoke-NovarisDeployment (New-TestDeployment) Update

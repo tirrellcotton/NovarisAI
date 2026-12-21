@@ -38,6 +38,8 @@ The development and installed databases are independent after this copy. Changes
 | Conversations | `%LOCALAPPDATA%\NovarisAI\Data\novaris.db` |
 | Launcher configuration | `%LOCALAPPDATA%\NovarisAI\Config\appsettings.json` |
 | Startup status | `%LOCALAPPDATA%\NovarisAI\Logs\launcher.log` |
+| Deployment lock | `%LOCALAPPDATA%\NovarisAI.deployment.lock` |
+| Launcher lock | `%LOCALAPPDATA%\NovarisAI\launcher.lock` |
 | Previous installations and chat snapshots | `%LOCALAPPDATA%\NovarisAI\Backups\<timestamp-id>` |
 
 Treat backups as private chat data. Each update can retain a complete application copy and database snapshot. Review old backups for disk usage. The original development files also remain on disk.
@@ -51,6 +53,8 @@ Finish active requests and save drafts. From the repository root at the desired 
 ```
 
 The script publishes before stopping the installed server. It backs up the current shortcut and database, moves the installed program folder into the backup as `previous`, activates the staged build and checks the new launcher. The data and configuration folders stay in place. Reopen your shortcut when the script finishes. Relaunch the previous version yourself if setup stopped the server before failing.
+
+Only one install, update or uninstall can run per Windows profile. If setup cannot acquire the deployment lock, wait for the current launch or deployment to finish and retry. Desktop launches during deployment are blocked. Windows releases these file locks automatically when the process exits. Leave the lock files in place.
 
 ## Startup checks and troubleshooting
 
@@ -66,9 +70,11 @@ ollama list
 ```
 
 - Exit code 0 means the web page passed its startup check. The check stops a server it started and leaves an already-running instance alone.
-- If port 5118 is occupied, check which program is using it. The launcher refuses to start over another service. Use a different port for development.
+- Opening the shortcut, checking startup and stopping the server run one at a time. A second launcher waits up to 75 seconds for the first to finish. If it times out, check the startup log and retry.
+- If port 5118 is occupied, check which program is using it. The launcher reuses the server only when the listeners on that port belong to a single installed Novaris AI process. Use a different port for development.
 - The default Ollama endpoint is `http://127.0.0.1:11434`. The launcher tries to start the per-user Ollama executable if needed. If Ollama is unavailable, the workspace can still open. Start Ollama and verify the assigned model is installed.
 - To use another local Ollama endpoint, set `Ollama.BaseUrl` in the launcher configuration to an HTTP or HTTPS loopback URL without credentials, query or fragment. Stop and reopen the installed app for the change to take effect.
+- Include a trailing slash on a path prefix, such as `http://localhost:11434/ollama/`, so the version check and chat requests both use that prefix.
 
 To stop the installed server, finish active requests first. This command terminates the process matching the installed web executable path and leaves Ollama alone.
 
@@ -79,6 +85,8 @@ Start-Process -FilePath $launcher -ArgumentList '--stop' -WindowStyle Hidden -Wa
 ## Recovery
 
 If activation or the startup check fails, the script attempts to restore the previous application directory and desktop shortcut. A failed activated build is retained under `failed`. The automatic rollback covers program files and the shortcut. The database is kept separately.
+
+If the launcher times out after two minutes, setup terminates its process tree before rollback. If setup cannot confirm cleanup, it skips automatic rollback. Check for running launcher and server processes from the installation directory before recovering the previous build from the printed backup location.
 
 For a manual rollback, stop the installed server, retain a copy of the current program folder and move the chosen backup's `previous` folder back to the application path. Restore the matching shortcut from that backup and run the startup check. The first migration backup uses `legacy` and contains the original PowerShell launcher when present. The legacy shortcut depends on the original repository paths.
 
@@ -100,4 +108,11 @@ The uninstaller stops the installed server and archives the application and desk
 
 ## Test changes to the installer
 
-Run `pwsh -NoProfile -File .\Scripts\Test-NovarisAI.ps1` from the repository root with Node.js 24 available. The test publishes a Windows package and exercises migration, update, rollback after a deliberately broken package, and uninstall with a synthetic conversation, temporary desktop, process-local profile and port 58318. Test files are retained under `.artifacts\install-test-*` for inspection. Run the [normal build, client and Playwright checks](../README.md#development) as well. Changes to installation and data handling require senior review before merging.
+Run `pwsh -NoProfile -File .\Scripts\Test-NovarisAI.ps1` from the repository root with Node.js 24 available and port 58318 free. The suite publishes a Windows package and uses a temporary desktop, an isolated profile and a synthetic conversation. It checks the following behaviors.
+
+- Install, migration, update, rollback after a deliberately broken package, and uninstall preserve the test conversation.
+- A competing deployment stops before creating a backup. Parallel startup checks finish without leaving a server running.
+- The launcher preserves the Ollama URL prefix, reuses the installed server and rejects another listener serving the same page title.
+- Timeout cleanup stops a test process and its child.
+
+Test files remain under `.artifacts\install-test-*` for inspection. Run the [normal build, client and Playwright checks](../README.md#development) as well. Changes to installation and data handling require senior review before merging.
