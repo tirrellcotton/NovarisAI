@@ -99,7 +99,7 @@ Reserve port `5118` for the installed app and use a different port for developme
 
 ## Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download)
 - [Ollama](https://ollama.com/) running locally
 
 ## Getting started
@@ -168,7 +168,7 @@ The shared [Novaris theme tokens and SVG assets](NovarisAI.Web/wwwroot/novaris) 
 Build the full solution:
 
 ```bash
-dotnet build NovarisAI.sln
+dotnet build NovarisAI.slnx
 ```
 
 Run the TypeScript check and client tests from `NovarisAI.Web` with the project's development dependencies available.

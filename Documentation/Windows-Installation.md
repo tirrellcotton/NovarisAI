@@ -4,7 +4,7 @@ The per-user installation runs independently of the source checkout. Open **Nova
 
 ## Install from source
 
-Use a Windows x64 PC, PowerShell 7 and an SDK that builds .NET 10. The first publish may download Microsoft runtime packs. The installed app includes its .NET runtime. Install [Ollama](https://ollama.com/) separately and download the [models for the assistants you use](../README.md#supported-models). The installer leaves Ollama and its models in place.
+Use a Windows x64 PC, PowerShell 7 and an SDK that builds .NET 11. The first publish may download Microsoft runtime packs. The installed app includes its .NET runtime. Install [Ollama](https://ollama.com/) separately and download the [models for the assistants you use](../README.md#supported-models). The installer leaves Ollama and its models in place.
 
 1. Check out the version you want to install. The scripts publish the current working tree, including local edits and the JavaScript in `NovarisAI.Web/wwwroot/js`. If you edited TypeScript, run `npm run build:client` in `NovarisAI.Web` first.
 2. Finish any active replies and stop the previous repository-based Novaris AI server. If necessary, identify `NovarisAI.Web.exe` in Task Manager by its file location under `.artifacts\desktop`. Leave Ollama running. Keep port 5118 available.
