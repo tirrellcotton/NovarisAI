@@ -3,5 +3,10 @@
 }
 <section class="info-page" aria-labelledby="privacy-heading">
     <h1 id="privacy-heading" class="info-page__title">@ViewData["Title"]</h1>
-    <p>Use this page to detail your site's privacy policy.</p>
+    <p>Novaris AI stores chats in a local SQLite database. When you send a file, it saves the filename,
+        size and extracted text with the message. The app does not keep the original document.</p>
+    <p>Prompts, conversation history, filenames and extracted text go to your configured Ollama endpoint,
+        which runs on this computer by default. Only attach material you intend to share with that endpoint.</p>
+    <p>Deleting a chat removes its messages and attachments from the active database.
+        Earlier backups can still contain them.</p>
 </section>

@@ -1,10 +1,10 @@
-# Building a Local AI Coding Assistant with ASP.NET Core 10, C#, Ollama, and Qwen2.5-Coder 14B
+# Building a Local AI Coding Assistant with ASP.NET Core 11, C#, Ollama, and Qwen2.5-Coder 14B
 
 ## Overview
 
 This guide walks through building a local AI coding assistant using:
 
-- **ASP.NET Core MVC on .NET 10**
+- **ASP.NET Core MVC on .NET 11**
 - **C#**
 - **Ollama**
 - **Qwen2.5-Coder 14B**
@@ -20,7 +20,7 @@ The initial architecture is intentionally simple:
 Browser
    |
    v
-ASP.NET Core MVC (.NET 10)
+ASP.NET Core MVC (.NET 11)
    |
    v
 Ollama HTTP API
@@ -38,7 +38,7 @@ The goal is to first build a clean, understandable local AI application without 
 
 Before creating the application, install the following.
 
-## 1.1 .NET 10 SDK
+## 1.1 .NET 11 SDK
 
 Verify your installed SDK:
 
@@ -49,7 +49,7 @@ dotnet --version
 You should see a version beginning with:
 
 ```text
-10.
+11.
 ```
 
 You can also list all installed SDKs:
@@ -1359,15 +1359,19 @@ Review this C# code:
 
 ---
 
-# 32. Add File Uploads Later
+# 32. Attach files to a chat
 
-Use `IFormFile` in the controller.
+The composer submits a multipart form. Both chat actions receive `IFormFile` uploads. The attachment manager validates the selection and saves the extracted text with the message. A retry reuses that snapshot. See [Attach files](../README.md#attach-files) for limits and privacy details.
 
-Initially support only text-based source files such as:
+Phase 7A accepts UTF-8 text and source files, including Python.
 
 ```text
 .cs
 .cshtml
+.py
+.txt
+.csv
+.xml
 .html
 .css
 .js
@@ -1384,7 +1388,7 @@ Validate:
 - encoding
 - expected text content
 
-Do not automatically execute uploaded code.
+Phase 7B extracts embedded PDF text, DOCX paragraphs, XLSX worksheet values and PPTX slide text. Never execute uploaded code, evaluate formulas or follow external document links. Chat attachments do not grant access to the rest of a folder.
 
 ---
 
@@ -1670,11 +1674,8 @@ Implement:
 
 ## Phase 7 - Source Context
 
-Implement:
-
-- pasted code
-- source file upload
-- project file selection
+- 7A supports pasted code and selected text and source files, including Python.
+- 7B supports text extraction from PDF, DOCX, XLSX and PPTX documents.
 
 ## Phase 8 - Repository Awareness
 
@@ -1789,7 +1790,7 @@ For this local tool, simple is better.
 After Phase 1 works, use:
 
 ```text
-Create an ASP.NET Core 10 MVC example that displays a list of customers.
+Create an ASP.NET Core 11 MVC example that displays a list of customers.
 
 Requirements:
 - C#
@@ -1901,7 +1902,7 @@ Build only these pieces first:
 1. Install Ollama.
 2. Pull Qwen2.5-Coder 14B.
 3. Verify the model runs locally.
-4. Create the .NET 10 MVC project.
+4. Create the .NET 11 MVC project.
 5. Add the Ollama request and response models.
 6. Add `IOllamaService`.
 7. Add `OllamaService`.

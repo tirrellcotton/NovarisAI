@@ -6,6 +6,18 @@ using NovarisAI.DataAccess.Contexts;
 using NovarisAI.Services;
 using NovarisAI.Web.Services;
 
+if (args is ["--extract-pdf"])
+{
+    Environment.ExitCode = PdfTextReader.RunWorker();
+    return;
+}
+
+if (args is ["--backup-db" or "--verify-db", ..])
+{
+    Environment.ExitCode = DatabaseMaintenance.Run(args);
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -18,6 +30,8 @@ builder.Services.AddHttpClient<IOllamaService, OllamaService>(client =>
 builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<IMarkdownRenderer, MarkdownRenderer>();
 builder.Services.AddScoped<IConversationManager, ConversationManager>();
+builder.Services.AddScoped<AttachmentManager>();
+builder.Services.AddSingleton<IAttachmentTextExtractor, AttachmentTextExtractor>();
 
 builder.Services.Configure<OllamaOptions>(
     builder.Configuration.GetSection(OllamaOptions.SectionName));
@@ -26,8 +40,12 @@ var dataDirectory = builder.Configuration["Novaris:DataDirectory"]
     ?? Path.Combine(builder.Environment.ContentRootPath, "Data");
 Directory.CreateDirectory(dataDirectory);
 
-builder.Services.AddDbContext<NovarisDbContext>(options =>
-    options.UseSqlite($"Data Source={Path.Combine(dataDirectory, "novaris.db")}"));
+var connection = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+{
+    DataSource = Path.Combine(dataDirectory, "novaris.db"),
+    ForeignKeys = true
+};
+builder.Services.AddDbContext<NovarisDbContext>(options => options.UseSqlite(connection.ToString()));
 
 builder.Services.AddHttpClient<IOllamaService, OllamaService>((serviceProvider, client) =>
 {
@@ -49,6 +67,7 @@ using (var scope = app.Services.CreateScope())
 {
     var database = scope.ServiceProvider.GetRequiredService<NovarisDbContext>();
     await database.Database.EnsureCreatedAsync();
+    await database.EnsureAttachmentSchemaAsync();
 }
 
 // Configure the HTTP request pipeline.

@@ -1,5 +1,6 @@
 import { hasPrompt, initializePromptKeyboard } from "./prompt-keyboard.js";
 import { initializeHistoryScroll } from "./history-scroll.js";
+import { initializeAttachments, showMessageFiles } from "./attachments.js";
 
 type HighlightCodeBlocks = (container: ParentNode) => void;
 type ChatElements = NonNullable<ReturnType<typeof findChatElements>>;
@@ -62,6 +63,8 @@ function findChatFormControls(form: HTMLFormElement) {
 
 class ChatRequestController {
     private activeRequest: AbortController | undefined;
+    private readonly attachments: ReturnType<typeof initializeAttachments>;
+    private uploadingMessage?: HTMLElement;
     private readonly followLatestMessage: () => void;
 
     /** Creates a controller and initializes history scrolling for its chat elements. */
@@ -69,6 +72,7 @@ class ChatRequestController {
         private readonly elements: ChatElements,
         private readonly highlightCodeBlocks: HighlightCodeBlocks) {
         this.followLatestMessage = initializeHistoryScroll(elements.history);
+        this.attachments = initializeAttachments(elements.form, message => this.showError(message));
     }
 
     /** Connects keyboard shortcuts and chat request lifecycle event handlers. */
@@ -246,17 +250,42 @@ class ChatRequestController {
         const { form, responsePanel, prompt } = this.elements;
         responsePanel.hidden = false;
         const promptContent = prompt.value;
+        const requestBody = new FormData(form);
         if (promptContent.trim()) {
-            this.clearPendingMessage();
+            requestBody.delete("PendingMessageId");
             const userMessageContent = this.appendMessage("user", promptContent);
+            this.prepareUpload(userMessageContent);
             void this.renderMarkdown(userMessageContent, promptContent);
         }
         const responseContent = this.appendMessage("assistant", "");
         this.followLatestMessage();
-        const requestBody = new FormData(form);
         prompt.value = "";
 
         return { promptContent, responseContent, requestBody };
+    }
+
+    private prepareUpload(content: HTMLElement): void {
+        const names = this.attachments?.names();
+        if (!names?.length || !content.parentElement) return;
+        this.uploadingMessage = content.parentElement;
+        showMessageFiles(content, names);
+        this.attachments?.setBusy(true);
+        this.elements.prompt.readOnly = true;
+    }
+
+    /** Acknowledge only persisted messages so a retry references the saved files once. */
+    private acceptMessage(response: Response): void {
+        const pending = this.elements.form.querySelector<HTMLInputElement>("[data-pending-message]");
+        if (pending) pending.value = response.headers.get("X-Pending-Message-Id") ?? "";
+        if (!this.uploadingMessage) return;
+        this.attachments?.clear();
+        this.endUpload();
+    }
+
+    private endUpload(): void {
+        this.uploadingMessage = undefined;
+        this.attachments?.setBusy(false);
+        this.elements.prompt.readOnly = false;
     }
 
     /** Coordinates fetching, streaming, and final rendering of a chat response. */
@@ -285,6 +314,7 @@ class ChatRequestController {
         const id = response.headers.get("X-Conversation-Id");
         this.updateConversationLocation(id);
         if (id) {
+            this.acceptMessage(response);
             document.dispatchEvent(new CustomEvent("novaris:conversation", {
                 detail: { id, prompt: requestBody.get("Prompt") }
             }));
@@ -313,6 +343,13 @@ class ChatRequestController {
         controller: AbortController): void {
         if (responseContent.textContent?.trim().length === 0) {
             responseContent.parentElement?.remove();
+        }
+
+        if (this.uploadingMessage) {
+            this.uploadingMessage.remove();
+            this.endUpload();
+            this.elements.prompt.value = promptContent;
+            this.elements.responsePanel.hidden = this.elements.history.childElementCount === 0;
         }
 
         if (controller.signal.aborted) {
@@ -375,6 +412,7 @@ class ChatRequestController {
     private resetConversation(): void {
         const { history, responsePanel, requestStatus, prompt } = this.elements;
         this.clearPendingMessage();
+        this.attachments?.clear();
         history.replaceChildren();
         responsePanel.hidden = true;
         this.updateConversationLocation("");
@@ -394,6 +432,11 @@ class ChatRequestController {
     /** Checks for a new or pending prompt and a ready form. */
     private canSubmit(): boolean {
         const { form, submitButton, prompt } = this.elements;
+        if (!prompt.value.trim() && this.attachments?.names().length) {
+            this.showError("Enter a prompt for your attachments.");
+            prompt.focus();
+            return false;
+        }
         return hasPrompt(form, prompt) && form.checkValidity() && !submitButton.disabled;
     }
 

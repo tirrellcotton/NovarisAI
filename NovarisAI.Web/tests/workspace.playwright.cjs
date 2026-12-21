@@ -9,7 +9,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const root = path.resolve(__dirname, '..');
 const assembly = path.resolve(process.env.NOVARIS_VERIFY_ASSEMBLY ||
-    path.join(root, 'bin/Debug/net10.0/NovarisAI.Web.dll'));
+    path.join(root, 'bin/Debug/net11.0/NovarisAI.Web.dll'));
 const artifacts = path.resolve(root, '../.artifacts/HybridQA');
 const modelPrompt = 'Compare local models for coding';
 const comparison = [
@@ -36,7 +36,11 @@ function localOllama(requests) {
             item.messages.at(-1).content === prompt).length === 1) {
             return response.writeHead(503).end();
         }
-        const content = prompt === modelPrompt ? comparison : 'Example command\n\n```sh\ndotnet build NovarisAI.sln\n```';
+        const content = prompt === modelPrompt ? comparison : 'Example command\n\n```sh\ndotnet build NovarisAI.slnx\n```';
+        if (!payload.stream) {
+            response.writeHead(200, { 'Content-Type': 'application/json' });
+            return response.end(JSON.stringify({ message: { role: 'assistant', content }, done: true }));
+        }
         response.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
         for (const part of [content.slice(0, 10), content.slice(10)]) {
             response.write(JSON.stringify({ message: { role: 'assistant', content: part }, done: false }) + '\n');
@@ -322,7 +326,7 @@ async function checkHistory(page, requests) {
     await page.locator('.thread pre').waitFor();
     await page.locator('button[data-view=split]').click();
     await page.locator('[data-panel-preview] pre').waitFor();
-    assert.match(await page.locator('[data-panel-preview] pre').innerText(), /dotnet build NovarisAI.sln/);
+    assert.match(await page.locator('[data-panel-preview] pre').innerText(), /dotnet build NovarisAI\.slnx\b/);
     await page.locator('[data-panel-close]').click();
     return original;
 }
@@ -579,6 +583,7 @@ async function main() {
         assert.ok(existsSync(path.join(data, 'novaris.db')), 'Expected isolated database before sending prompts');
         browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
         await verify(browser, url, requests);
+        await require('./attachments.playwright.cjs')(browser, url, requests, send, path.join(data, 'novaris.db'), artifacts);
         console.log('Passed workspace checks');
     } finally {
         app.kill();

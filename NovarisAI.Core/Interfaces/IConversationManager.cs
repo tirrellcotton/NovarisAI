@@ -10,7 +10,8 @@ public interface IConversationManager
 
     Conversation CreateConversation();
 
-    Task AddMessageAsync(Conversation conversation, string role, string content, CancellationToken cancellationToken);
+    Task AddMessageAsync(Conversation conversation, string role, string content, CancellationToken cancellationToken,
+        IReadOnlyList<MessageAttachment>? attachments = null);
 
     Task<IReadOnlyList<ConversationMessage>> GetMessagesAsync(int? conversationId, CancellationToken cancellationToken);
 

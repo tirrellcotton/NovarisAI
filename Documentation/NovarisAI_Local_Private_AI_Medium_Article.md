@@ -10,7 +10,7 @@ For plenty of development work, there is another option: run the model on your o
 
 I built a small local coding assistant to explore that option. The stack is deliberately ordinary:
 
-- ASP.NET Core MVC on .NET 10
+- ASP.NET Core MVC on .NET 11
 - C# and Razor views
 - Ollama, running locally on Windows
 - Qwen2.5-Coder 14B, served by Ollama

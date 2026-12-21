@@ -1,6 +1,6 @@
 @using NovarisAI.Services
 @model NovarisAI.Web.Models.ChatViewModel
-<form id="chat-form" class="chat__form" asp-action="Index" asp-controller="Home" method="post"
+<form id="chat-form" class="chat__form" asp-action="Index" asp-controller="Home" method="post" enctype="multipart/form-data"
       data-chat-request-form data-stream-url="@Url.Action("Stream", "Home")"
       data-markdown-url="@Url.Action("RenderMarkdown", "Home")">
     <input asp-for="ConversationId" type="hidden" data-chat-conversation-id />
@@ -11,6 +11,8 @@
     <p class="chat__request-status" role="status" data-chat-request-status></p>
     <p class="chat__validation chat__validation--request" role="alert" data-chat-request-error></p>
     <div class="composer">
+        <ul class="attachment-list" aria-label="Selected attachments" data-attachment-list></ul>
+        <p class="attachment-note">Extracted text is saved with this chat and sent to the configured model. Limit of 16,000 file characters per chat.</p>
         <span class="generation-status" role="status">Generating response…</span>
         <textarea asp-for="Prompt" class="chat__textarea" rows="2" aria-label="Prompt"
                   aria-describedby="prompt-keyboard-hint" placeholder="Message Novaris AI…"></textarea>
@@ -35,6 +37,15 @@
                 <span data-mode-label></span>
                 <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </button>
+            <label class="attach-picker" title="Attach files">
+                <input type="file" name="Files" multiple aria-label="Attach files"
+                       aria-describedby="attachment-help"
+                       accept=".txt,.md,.cs,.cshtml,.py,.js,.ts,.html,.css,.json,.sql,.xml,.csv,.pdf,.docx,.xlsx,.pptx" />
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m20 11-8.5 8.5a5.66 5.66 0 0 1-8-8l9-9a4 4 0 1 1 5.66 5.66l-9 9a2 2 0 0 1-2.83-2.83L15 5.66"/>
+                </svg>
+                <span class="sr-only" id="attachment-help">Choose or drop up to 5 text, code, PDF, DOCX, XLSX or PPTX files. Maximum 10 MiB each and 25 MiB total.</span>
+            </label>
             <div class="chat__prompt-options" data-chat-prompt-options hidden>
                 <div class="reasoning-option" data-reasoning hidden>
                     <label>
