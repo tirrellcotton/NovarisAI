@@ -11,6 +11,7 @@ function New-NovarisPaths {
         Repository = $Repository
         App = Join-Path $programs 'NovarisAI'
         Stage = Join-Path $programs "NovarisAI-stage-$stamp"
+        DeploymentLock = Join-Path $LocalRoot 'NovarisAI.deployment.lock'
         Backup = Join-Path $homeDir "Backups\$stamp"
         Data = Join-Path $homeDir 'Data'
         Config = Join-Path $homeDir 'Config'
@@ -61,12 +62,35 @@ function Publish-NovarisPackage {
     Set-Content -LiteralPath (Join-Path $Output 'novaris-install.txt') -Value 'Novaris AI Windows x64'
 }
 
+function Wait-NovarisLauncher {
+    param([Diagnostics.Process]$Process, [string]$Operation, [int]$Timeout = 120000)
+    if ($Process.WaitForExit($Timeout)) {
+        if ($Process.ExitCode -ne 0) { throw "Launcher failed during $Operation. Check NovarisAI\Logs." }
+        return
+    }
+
+    # Kill(true) waits for neither the launcher nor its children to exit.
+    $children = @()
+    try {
+        $children = @(Get-Process | Where-Object { ($_.Parent)?.Id -eq $Process.Id })
+        if (!$Process.HasExited) { $Process.Kill($true) }
+        foreach ($item in @($Process) + $children) {
+            if (!$item.WaitForExit(10000)) { throw 'Process still running.' }
+        }
+    } catch {
+        throw [TimeoutException]::new("Cannot confirm launcher cleanup during $Operation. Check running processes before manual recovery.", $_.Exception)
+    } finally {
+        foreach ($child in $children) { $child.Dispose() }
+    }
+    throw "Launcher timed out during $Operation."
+}
+
 function Invoke-NovarisLauncher {
     param([string]$App, [string]$Operation)
     $exe = Join-Path $App 'NovarisAI.Launcher.exe'
     $process = Start-Process -FilePath $exe -WorkingDirectory $App -ArgumentList $Operation -PassThru -WindowStyle Hidden
-    if (!$process.WaitForExit(120000)) { throw "Launcher timed out during $Operation." }
-    if ($process.ExitCode -ne 0) { throw "Launcher failed during $Operation. Check NovarisAI\Logs." }
+    try { Wait-NovarisLauncher $process $Operation }
+    finally { $process.Dispose() }
 }
 
 function Backup-NovarisData {
@@ -169,13 +193,16 @@ function Switch-NovarisPackage {
         $activated = $true
         Invoke-NovarisLauncher $Paths.App '--check'
         Set-NovarisShortcut $Paths
+    } catch [TimeoutException] {
+        # Moving a package while its launcher is still running can corrupt recovery.
+        throw
     } catch {
         Restore-NovarisSetup $Paths $activated
         throw
     }
 }
 
-function Invoke-NovarisDeployment {
+function Invoke-NovarisDeploymentCore {
     param($Paths, [ValidateSet('Install','Update','Uninstall')][string]$Action)
     Assert-NovarisInstallation $Paths $Action
     Initialize-NovarisFolders $Paths
@@ -189,11 +216,27 @@ function Invoke-NovarisDeployment {
     Write-Host "Novaris AI $Action complete. Data folder: $($Paths.Data)"
 }
 
+function Invoke-NovarisDeployment {
+    param($Paths, [ValidateSet('Install','Update','Uninstall')][string]$Action, [switch]$Publish)
+    try {
+        $lock = [IO.File]::Open($Paths.DeploymentLock, 'OpenOrCreate', 'ReadWrite', 'None')
+    } catch [IO.IOException] {
+        throw 'Cannot acquire the deployment lock. Wait for other launches or installations to finish and retry.'
+    }
+    try {
+        if ($Publish -and $Action -ne 'Uninstall') {
+            Assert-NovarisInstallation $Paths $Action
+            Publish-NovarisPackage $Paths.Repository $Paths.Stage
+        }
+        Invoke-NovarisDeploymentCore $Paths $Action
+    } finally {
+        $lock.Dispose()
+    }
+}
+
 function Invoke-NovarisSetup {
     param([ValidateSet('Install','Update','Uninstall')][string]$Action)
     $desktop = [Environment]::GetFolderPath('DesktopDirectory')
     $paths = New-NovarisPaths $env:LOCALAPPDATA $desktop (Split-Path $PSScriptRoot)
-    Assert-NovarisInstallation $paths $Action
-    if ($Action -ne 'Uninstall') { Publish-NovarisPackage $paths.Repository $paths.Stage }
-    Invoke-NovarisDeployment $paths $Action
+    Invoke-NovarisDeployment $paths $Action -Publish
 }

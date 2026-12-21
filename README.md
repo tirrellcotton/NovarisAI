@@ -95,6 +95,8 @@ Paste document text, data, meeting transcripts, or research excerpts into the ch
 
 Follow the [Windows installation guide](Documentation/Windows-Installation.md) to install Novaris AI outside the repository, migrate saved conversations, update the desktop shortcut, or roll back an update.
 
+Reserve port `5118` for the installed app and use a different port for development. Run one setup operation at a time and wait for it to finish before opening the desktop shortcut. For installer changes, run the [Windows regression suite](Documentation/Windows-Installation.md#test-changes-to-the-installer).
+
 ## Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)

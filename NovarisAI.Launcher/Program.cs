@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Net.NetworkInformation;
 using System.Text.Json;
 
 namespace NovarisAI.Launcher;
@@ -19,6 +18,11 @@ internal static class Program
     {
         try
         {
+            Directory.CreateDirectory(Home);
+            using var deployment = args.Length == 0
+                ? File.Open(Path.Combine(Local, "NovarisAI.deployment.lock"), FileMode.OpenOrCreate, FileAccess.Read, FileShare.Read)
+                : null;
+            using var lifecycle = await AcquireLifecycleAsync();
             if (args is ["--stop"]) return Stop();
             if (args is not ([] or ["--check"])) return 2;
 
@@ -34,6 +38,22 @@ internal static class Program
         {
             Log("Startup failed. Check the installation, user configuration and local permissions.");
             return 1;
+        }
+    }
+
+    private static async Task<FileStream> AcquireLifecycleAsync()
+    {
+        var timer = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                return File.Open(Path.Combine(Home, "launcher.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException ex) when ((ex.HResult & 0xffff) == 32 && timer.Elapsed < TimeSpan.FromSeconds(75))
+            {
+                await Task.Delay(200);
+            }
         }
     }
 
@@ -55,7 +75,7 @@ internal static class Program
 
     private static async Task EnsureOllamaAsync(Uri endpoint)
     {
-        var version = new Uri(endpoint, "/api/version");
+        var version = new Uri(endpoint, "api/version");
         if (await ReadyAsync(version, "\"version\"")) return;
 
         var exe = Path.Combine(Local, "Programs", "Ollama", "ollama.exe");
@@ -76,9 +96,9 @@ internal static class Program
 
     private static async Task<int> LaunchAsync(Uri web, Uri ollama, bool check)
     {
-        var occupied = IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners()
-            .Any(endpoint => endpoint.Port == web.Port);
-        if (occupied && !InstalledServerRunning())
+        var owners = TcpListeners.Owners(web.Port);
+        var occupied = owners.Count > 0;
+        if (occupied && !IsInstalledListener(owners))
         {
             Log("The web port is already in use by another application.");
             return 1;
@@ -89,7 +109,7 @@ internal static class Program
         try
         {
             ready = await WaitReadyAsync(web, "<title>Chat workspace · Novaris AI</title>", TimeSpan.FromSeconds(30))
-                    && (started is null ? InstalledServerRunning() : !started.HasExited);
+                    && IsInstalledListener(TcpListeners.Owners(web.Port), started?.Id);
             if (!ready)
             {
                 Log("The installed web application failed its startup check.");
@@ -147,7 +167,9 @@ internal static class Program
         }
     }
 
-    private static bool InstalledServerRunning() => InstalledServers().Any();
+    private static bool IsInstalledListener(HashSet<int> owners, int? expected = null) =>
+        owners.Count == 1 && InstalledServers().Any(process =>
+            owners.Contains(process.Id) && (expected is null || expected == process.Id));
 
     private static IEnumerable<Process> InstalledServers()
     {
