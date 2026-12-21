@@ -36,7 +36,8 @@ public class ConversationManager(NovarisDbContext novarisDbContext) : IConversat
     public Task<Conversation?> GetConversationAsync(int conversationId, CancellationToken cancellationToken)
     {
         return novarisDbContext.Conversations
-            .Include(item => item.Messages)
+            .Include(item => item.Messages.OrderBy(message => message.Id))
+            .ThenInclude(message => message.Attachments.OrderBy(attachment => attachment.Id))
             .SingleOrDefaultAsync(item => item.Id == conversationId, cancellationToken);
     }
 
@@ -74,14 +75,16 @@ public class ConversationManager(NovarisDbContext novarisDbContext) : IConversat
     /// <param name="role">The role of the message sender.</param>
     /// <param name="content">The content of the message.</param>
     /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <param name="attachments">Validated snapshots saved atomically with the message.</param>
     public async Task AddMessageAsync(Conversation conversation, string role, string content,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IReadOnlyList<MessageAttachment>? attachments = null)
     {
         var now = DateTime.UtcNow;
         conversation.Messages.Add(new ConversationMessage
         {
             Role = role,
             Content = content,
+            Attachments = attachments?.ToList() ?? [],
             CreatedUtc = now
         });
         conversation.UpdatedUtc = now;
@@ -105,6 +108,7 @@ public class ConversationManager(NovarisDbContext novarisDbContext) : IConversat
 
         return await novarisDbContext.ConversationMessages
             .AsNoTracking()
+            .Include(message => message.Attachments.OrderBy(attachment => attachment.Id))
             .Where(message => message.ConversationId == conversationId)
             .OrderBy(message => message.Id)
             .ToListAsync(cancellationToken);

@@ -1359,15 +1359,19 @@ Review this C# code:
 
 ---
 
-# 32. Add File Uploads Later
+# 32. Attach files to a chat
 
-Use `IFormFile` in the controller.
+The composer submits a multipart form. Both chat actions receive `IFormFile` uploads. The attachment manager validates the selection and saves the extracted text with the message. A retry reuses that snapshot. See [Attach files](../README.md#attach-files) for limits and privacy details.
 
-Initially support only text-based source files such as:
+Phase 7A accepts UTF-8 text and source files, including Python.
 
 ```text
 .cs
 .cshtml
+.py
+.txt
+.csv
+.xml
 .html
 .css
 .js
@@ -1384,7 +1388,7 @@ Validate:
 - encoding
 - expected text content
 
-Do not automatically execute uploaded code.
+Phase 7B extracts embedded PDF text, DOCX paragraphs, XLSX worksheet values and PPTX slide text. Never execute uploaded code, evaluate formulas or follow external document links. Chat attachments do not grant access to the rest of a folder.
 
 ---
 
@@ -1670,11 +1674,8 @@ Implement:
 
 ## Phase 7 - Source Context
 
-Implement:
-
-- pasted code
-- source file upload
-- project file selection
+- 7A supports pasted code and selected text and source files, including Python.
+- 7B supports text extraction from PDF, DOCX, XLSX and PPTX documents.
 
 ## Phase 8 - Repository Awareness
 

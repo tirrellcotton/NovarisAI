@@ -13,4 +13,6 @@ public sealed class ConversationMessage
     public string Content { get; set; } = string.Empty;
 
     public DateTime CreatedUtc { get; set; }
+
+    public List<MessageAttachment> Attachments { get; set; } = [];
 }

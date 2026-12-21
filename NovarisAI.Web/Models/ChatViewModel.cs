@@ -31,5 +31,8 @@ public class ChatViewModel
     [Display(Name="Ask Novaris AI")]
     public string? Prompt { get; set; }
 
+    public List<IFormFile> Files { get; set; } = [];
+
+    [BindNever]
     public List<ChatMessageViewModel> Messages { get; set; } = [];
 }

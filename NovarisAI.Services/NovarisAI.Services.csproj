@@ -12,6 +12,8 @@
 
     <ItemGroup>
       <FrameworkReference Include="Microsoft.AspNetCore.App" />
+      <!-- Includes upstream d1d74b1 for CVE-2026-150677. Revisit at the next stable release. -->
+      <PackageReference Include="PdfPig" Version="[0.1.17-alpha-202612210020-7f8a4]" />
     </ItemGroup>
 
 </Project>
