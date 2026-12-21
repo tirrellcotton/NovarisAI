@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/Documentation/" />
+  <Project Path="NovarisAI.BusinessLogic/NovarisAI.BusinessLogic.csproj" />
+  <Project Path="NovarisAI.Core/NovarisAI.Core.csproj" />
+  <Project Path="NovarisAI.DataAccess/NovarisAI.DataAccess.csproj" />
+  <Project Path="NovarisAI.Launcher/NovarisAI.Launcher.csproj" />
+  <Project Path="NovarisAI.Services/NovarisAI.Services.csproj" />
+  <Project Path="NovarisAI.Web/NovarisAI.Web.csproj" />
+</Solution>

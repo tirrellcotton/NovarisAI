@@ -1,10 +1,10 @@
-# Building a Local AI Coding Assistant with ASP.NET Core 10, C#, Ollama, and Qwen2.5-Coder 14B
+# Building a Local AI Coding Assistant with ASP.NET Core 11, C#, Ollama, and Qwen2.5-Coder 14B
 
 ## Overview
 
 This guide walks through building a local AI coding assistant using:
 
-- **ASP.NET Core MVC on .NET 10**
+- **ASP.NET Core MVC on .NET 11**
 - **C#**
 - **Ollama**
 - **Qwen2.5-Coder 14B**
@@ -20,7 +20,7 @@ The initial architecture is intentionally simple:
 Browser
    |
    v
-ASP.NET Core MVC (.NET 10)
+ASP.NET Core MVC (.NET 11)
    |
    v
 Ollama HTTP API
@@ -38,7 +38,7 @@ The goal is to first build a clean, understandable local AI application without 
 
 Before creating the application, install the following.
 
-## 1.1 .NET 10 SDK
+## 1.1 .NET 11 SDK
 
 Verify your installed SDK:
 
@@ -49,7 +49,7 @@ dotnet --version
 You should see a version beginning with:
 
 ```text
-10.
+11.
 ```
 
 You can also list all installed SDKs:
@@ -1789,7 +1789,7 @@ For this local tool, simple is better.
 After Phase 1 works, use:
 
 ```text
-Create an ASP.NET Core 10 MVC example that displays a list of customers.
+Create an ASP.NET Core 11 MVC example that displays a list of customers.
 
 Requirements:
 - C#
@@ -1901,7 +1901,7 @@ Build only these pieces first:
 1. Install Ollama.
 2. Pull Qwen2.5-Coder 14B.
 3. Verify the model runs locally.
-4. Create the .NET 10 MVC project.
+4. Create the .NET 11 MVC project.
 5. Add the Ollama request and response models.
 6. Add `IOllamaService`.
 7. Add `OllamaService`.
