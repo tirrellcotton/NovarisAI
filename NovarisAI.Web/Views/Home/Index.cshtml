@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="~/css/assistant-picker.css" asp-append-version="true"/>
     <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true"/>
     <link rel="stylesheet" href="~/css/workspace-panel.css" asp-append-version="true"/>
+    <link rel="stylesheet" href="~/css/attachment-help.css" asp-append-version="true"/>
+    <link rel="stylesheet" href="~/css/chat-decisions.css" asp-append-version="true"/>
 }
 
 <div class="chat-shell">
@@ -28,6 +30,7 @@
         <partial name="_History" model="Model" />
         <details class="model-guide">
             <summary>Model guide</summary>
+
             @foreach (var option in ChatModelOptions.All)
             {
                 <p><strong>@option.Name</strong><br/>@option.Description</p>
@@ -41,13 +44,16 @@
             <section class="thread" aria-label="Conversation">
                 <div class="chat__transcript" data-chat-response @(Model.Messages.Count == 0 ? "hidden" : "")>
                     <div class="chat__history" data-chat-history role="region" aria-label="Messages" tabindex="0">
+
                         @foreach (var message in Model.Messages)
                         {
                             <article class="chat__message chat__message--@message.Role">
                                 <p class="chat__message-role">@(message.Role == "assistant" ? "Novaris AI" : message.Role)</p>
+
                                 @if (message.Attachments.Count > 0)
                                 {
                                     <ul class="message-files" aria-label="Attached files">
+
                                         @foreach (var fileName in message.Attachments)
                                         {
                                             <li><bdi>@fileName</bdi></li>
@@ -66,6 +72,7 @@
                     <span class="novaris-mark" aria-hidden="true"></span>
                     <h1>What are we working on?</h1>
                     <div class="starters">
+
                         @foreach (var (preset, title, icon) in new[]
                         {
                             (PromptPreset.DocumentSummarization, "Summarize a document", "audit"),
@@ -89,4 +96,5 @@
         </div>
     </main>
     <partial name="_AssistantPicker" />
+    <partial name="_ChatDecisions" />
 </div>

@@ -28,20 +28,35 @@ function localOllama(requests) {
     return createServer(async (request, response) => {
         if (request.url !== '/api/chat') return response.writeHead(404).end();
         const body = [];
+
         for await (const chunk of request) body.push(chunk);
         const payload = JSON.parse(Buffer.concat(body));
         requests.push(payload);
         const prompt = payload.messages.at(-1).content;
+
+        if (prompt.startsWith('Stop ') && requests.filter(item =>
+            item.messages.at(-1).content === prompt).length === 1) {
+            response.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+            response.flushHeaders();
+
+            if (prompt.startsWith('Stop during reply')) {
+                response.write(JSON.stringify({ message: { role: 'assistant', content: 'Partial answer' }, done: false }) + '\n');
+            }
+            return;
+        }
+
         if (prompt.startsWith('Retry **') && requests.filter(item =>
             item.messages.at(-1).content === prompt).length === 1) {
             return response.writeHead(503).end();
         }
         const content = prompt === modelPrompt ? comparison : 'Example command\n\n```sh\ndotnet build NovarisAI.slnx\n```';
+
         if (!payload.stream) {
             response.writeHead(200, { 'Content-Type': 'application/json' });
             return response.end(JSON.stringify({ message: { role: 'assistant', content }, done: true }));
         }
         response.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+
         for (const part of [content.slice(0, 10), content.slice(10)]) {
             response.write(JSON.stringify({ message: { role: 'assistant', content: part }, done: false }) + '\n');
         }
@@ -61,6 +76,7 @@ function waitForApp(app) {
         app.stdout.on('data', chunk => {
             output += chunk;
             const url = output.match(/Now listening on: (http:\/\/127\.0\.0\.1:\d+)/)?.[1];
+
             if (!url) return;
             clearTimeout(timer);
             app.stdout.removeAllListeners('data');
@@ -111,6 +127,7 @@ const modes = [
 async function openCategory(page, category) {
     await page.locator('.mode-trigger').click();
     const mobile = page.getByRole('combobox', { name: 'Filter assistants' });
+
     if (await mobile.isVisible()) {
         await mobile.selectOption(category);
         return;
@@ -144,6 +161,7 @@ async function checkActiveModel(page, tag) {
 
 async function checkDefaults(page, requests) {
     const prompts = new Set();
+
     for (const [category, expected, entries] of modes) {
         for (const [preset, temperature] of entries) {
             await chooseMode(page, category, preset);
@@ -212,9 +230,11 @@ async function checkPicker(page) {
 
 async function checkPickerLayouts(page) {
     const picker = page.getByRole('dialog');
+
     for (const width of [1440, 390]) {
         const height = width === 390 ? 844 : 960;
         await page.setViewportSize({ width, height });
+
         for (const theme of ['light', 'dark']) {
             if (await page.locator('html').getAttribute('data-theme') !== theme) {
                 await page.locator('[data-theme-toggle]').click();
@@ -259,16 +279,21 @@ async function checkInvalidMode(page, requests) {
 
 async function checkBlockedStorage(page, url) {
     await page.addInitScript(() => {
-        Object.defineProperty(window, 'localStorage', {
-            get() { throw new DOMException('Storage blocked', 'SecurityError'); }
-        });
+        for (const key of ['localStorage', 'sessionStorage']) {
+            Object.defineProperty(window, key, {
+                get() { throw new DOMException('Storage blocked', 'SecurityError'); }
+            });
+        }
     });
     await page.goto(url);
+    const prompt = page.locator('textarea[name=Prompt]');
+    await prompt.fill('Editable without storage');
     await openCategory(page, 'Learning');
     await page.locator('[data-mode="QuizGenerator"] [data-favorite]').click();
     await page.locator('[data-category="Favorites"]').click();
     await page.locator('[data-mode="QuizGenerator"] [data-choose]').click();
     assert.equal(await page.locator('[data-chat-preset]').inputValue(), 'QuizGenerator');
+    assert.equal(await prompt.inputValue(), 'Editable without storage');
     console.log('Passed invalid-mode rejection and blocked browser storage');
 }
 
@@ -288,10 +313,21 @@ async function checkHistory(page, requests) {
     assert.equal(requests[0].stream, true);
     assert.equal(requests[0].think, true);
     const original = page.url();
+    const draft = page.locator('textarea[name=Prompt]');
+    await draft.fill('Notes for the comparison');
     const links = page.locator('.recent-list a');
     await links.filter({ hasText: modelPrompt }).waitFor();
     await page.locator('[data-new-chat]:visible').first().click();
     await page.waitForURL(url => !url.searchParams.has('conversationId'));
+    await page.locator('.mode-trigger').waitFor();
+    assert.equal(await draft.inputValue(), '');
+    await draft.fill('Separate new chat');
+    await links.filter({ hasText: modelPrompt }).click();
+    await page.locator('.mode-trigger').waitFor();
+    assert.equal(await draft.inputValue(), 'Notes for the comparison');
+    await page.locator('[data-new-chat]:visible').first().click();
+    await page.locator('.mode-trigger').waitFor();
+    assert.equal(await draft.inputValue(), 'Separate new chat');
     const reasoning = page.getByRole('checkbox', { name: 'Reasoning', exact: true });
     assert.ok(await reasoning.isChecked());
     await reasoning.uncheck();
@@ -301,6 +337,8 @@ async function checkHistory(page, requests) {
     assert.equal(await page.locator('.recent-list a:visible').count(), 1);
     await links.filter({ hasText: modelPrompt }).click();
     await page.waitForURL(original);
+    await page.locator('.mode-trigger').waitFor();
+    assert.equal(await draft.inputValue(), 'Notes for the comparison');
     await page.locator('.thread table').waitFor();
     assert.equal(await links.count(), 2);
     await send(page, 'What is the build command?');
@@ -332,9 +370,10 @@ async function checkHistory(page, requests) {
 }
 
 async function capture(page, label, view) {
-    await page.locator(`button[data-view="${view}"]`).click();
-    await page.locator(`.workspace[data-view="${view}"]`).waitFor();
     const mobile = page.viewportSize().width <= 900;
+    const control = mobile && view === 'expanded' ? '[data-panel-expand]' : `button[data-view="${view}"]`;
+    await page.locator(control).click();
+    await page.locator(`.workspace[data-view="${view}"]`).waitFor();
     assert.equal(await page.locator('.thread').isVisible(), view === 'chat' || (view === 'split' && !mobile));
     assert.equal(await page.locator('.workspace-panel').isVisible(), view !== 'chat');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), label + ' overflow');
@@ -360,6 +399,7 @@ async function checkReasoningTip(page, width, theme) {
 async function checkLayouts(page) {
     for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 960 });
+
         for (const theme of ['light', 'dark']) {
             if (await page.locator('html').getAttribute('data-theme') !== theme) {
                 await page.locator('[data-theme-toggle]').click();
@@ -369,7 +409,11 @@ async function checkLayouts(page) {
             await page.locator('.thread pre').waitFor();
             await checkReasoningTip(page, width, theme);
             await page.locator('button[data-view=split]').focus();
-            for (const name of ['Chat', 'Split View', 'Workspace']) {
+
+            const names = width <= 900 ? ['Chat', 'Response'] : ['Chat', 'Split View', 'Workspace'];
+            assert.deepEqual(await page.locator('button[data-view]:visible').count(), names.length);
+
+            for (const name of names) {
                 const button = page.getByRole('button', { name, exact: true });
                 const tip = button.getByRole('tooltip');
                 await page.keyboard.press(name === 'Chat' ? 'Shift+Tab' : 'Tab');
@@ -390,6 +434,13 @@ async function checkLayouts(page) {
             await page.getByRole('button', { name: 'Show chart' }).click();
             await page.locator('.comparison-chart').waitFor();
             await capture(page, width + '-' + theme, 'split');
+
+            if (width === 390) {
+                await page.getByRole('button', { name: 'Chat', exact: true }).click();
+                await page.getByRole('button', { name: 'Response', exact: true }).click();
+                assert.ok(await page.locator('.comparison-chart').isVisible());
+            }
+
             await capture(page, width + '-' + theme, 'expanded');
             await page.locator('[data-panel-close]').click();
             await page.locator('.thread').waitFor();
@@ -404,6 +455,9 @@ async function checkLayouts(page) {
 
 async function checkStarters(page) {
     const prompt = page.locator('textarea[name=Prompt]');
+    const dialog = page.locator('#starter-choice');
+    const draft = 'First paragraph.\n\nSecond paragraph.';
+
     for (const [name, text, mode, expected] of [
         ['Review code', 'Review this code and suggest improvements:', 'CodeReview', 'qwen2.5-coder:14b'],
         ['Plan a project', 'Help me plan a project to ', 'Planning', 'phi4'],
@@ -413,11 +467,23 @@ async function checkStarters(page) {
         ['Explain a concept', 'Explain this concept with an example:', 'ExplainConcept', 'gemma4:e2b']
     ]) {
         const button = page.getByRole('button', { name, exact: true });
+        await prompt.fill('');
         await button.click();
         assert.equal(await prompt.inputValue(), text);
         assert.equal(await page.locator('[data-chat-preset]').inputValue(), mode);
-        await prompt.fill(text + 'my draft');
+        await prompt.fill(draft);
         await button.click();
+        await dialog.waitFor();
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        assert.equal(await prompt.inputValue(), draft);
+        await button.click();
+        await dialog.locator('[value=insert]').click();
+        await page.locator('textarea[name=Prompt]:focus').waitFor();
+        assert.equal(await prompt.inputValue(), text.trimEnd() + '\n\n' + draft);
+        await button.click();
+        await dialog.locator('[value=replace]').click();
+        await page.locator('textarea[name=Prompt]:focus').waitFor();
         assert.equal(await prompt.inputValue(), text);
         await checkActiveModel(page, expected);
         assert.ok(await prompt.evaluate(el => el.matches(':focus')));
@@ -438,6 +504,7 @@ async function checkUnansweredPrompt(page, requests, action) {
     await stale.goto(page.url());
     const attempts = requests.length;
     assert.equal(await input.inputValue(), '');
+
     if (action === 'Enter') await input.press('Enter');
     else await submit.click();
     await page.locator('.chat__message--assistant:last-child .open-workspace').waitFor();
@@ -466,6 +533,7 @@ async function checkReplyMotion(page) {
     await page.locator('textarea[name=Prompt]').fill('Show the build command');
     await page.locator('[data-chat-submit]').click();
     await page.locator('[data-chat-stop]').waitFor();
+
     try {
         assert.equal(await rotation(labels.last()), 'none');
         await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -504,20 +572,94 @@ async function checkSidebarDelete(page) {
     await page.keyboard.press('Tab');
     assert.ok(await remove.evaluate(el => el.matches(':focus-visible')));
     await page.keyboard.press('Enter');
+    const dialog = page.locator('#delete-chat');
+    await dialog.waitFor();
+    assert.equal(await dialog.locator('[data-chat-title]').innerText(), 'Temporary chat');
+    assert.ok(await dialog.locator('[value=cancel]').evaluate(el => el.matches(':focus')));
+    await page.keyboard.press('Escape');
+    assert.equal(await remove.count(), 1);
+    await remove.click();
+    await dialog.locator('[value=delete]').click();
     await page.getByText('No matching chats').waitFor();
     assert.equal(page.url(), original);
     assert.equal(await draft.inputValue(), 'Unsent draft');
     await page.reload();
+    assert.equal(await draft.inputValue(), 'Unsent draft');
     assert.equal(await remove.count(), 0);
     await page.locator('.chat__message--assistant').last().waitFor();
 
     await page.locator('.history-delete').click();
+    await dialog.locator('[value=delete]').click();
     await page.getByText('No saved chats yet').waitFor();
     assert.equal(await page.locator('.chat__message').count(), 0);
     assert.ok(!new URL(page.url()).searchParams.has('conversationId'));
     await page.reload();
     assert.equal(await page.locator('.recent-list a').count(), 0);
     assert.equal(dialogs, 0);
+}
+
+async function checkStoppedRetry(page, url, requests, partial) {
+    await page.goto(url);
+    const title = partial ? 'Stop during reply' : 'Stop before reply';
+
+    if (!partial) {
+        await page.locator('input[name=Files]').setInputFiles({
+            name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('Saved file text')
+        });
+    }
+
+    await page.locator('textarea[name=Prompt]').fill(title);
+    await page.locator('[data-chat-submit]').click();
+    await page.waitForURL(/conversationId=\d+/);
+
+    if (partial) await page.getByText('Partial answer').waitFor();
+    await page.locator('[data-chat-stop]').click();
+    await page.locator('[data-chat-retry]').waitFor();
+
+    if (partial) await page.locator('[data-chat-submit]').click();
+    else await page.locator('[data-chat-retry]').click();
+    await page.locator('.open-workspace').first().waitFor();
+    assert.equal(await page.locator('.chat__message--assistant').count(), 1);
+    const calls = requests.filter(item => item.messages.at(-1).content.startsWith(title));
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[0].messages, calls[1].messages);
+    await page.reload();
+    assert.equal(await page.locator('.recent-list a').filter({ hasText: title }).count(), 1);
+    assert.equal(await page.locator('.chat__message--user').count(), 1);
+    assert.equal(await page.locator('.message-files li').count(), partial ? 0 : 1);
+    assert.equal(await page.locator('textarea[name=Prompt]').inputValue(), '');
+    await page.locator('[data-chat-clear]').click();
+    await page.locator('#delete-chat [value=delete]').click();
+    await page.waitForURL(location => !location.searchParams.has('conversationId'));
+}
+
+async function checkSmallScreens(browser, url) {
+    for (const [width, height, colorScheme] of [[320, 640, 'light'], [375, 667, 'dark']]) {
+        const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, colorScheme });
+        await page.goto(url);
+        const starters = page.locator('[data-starter]');
+        assert.equal(await starters.count(), 6);
+        const bottom = (await page.locator('.chat__form').boundingBox()).y;
+
+        for (const starter of await starters.all()) {
+            const box = await starter.boundingBox();
+            assert.ok(box.y >= 0 && box.y + box.height <= bottom && box.x >= 0 && box.x + box.width <= width);
+        }
+
+        await page.screenshot({ path: path.join(artifacts, width + '-starters.png') });
+        await page.locator('[data-attachment-help-trigger]').tap();
+        const panel = page.locator('#attachment-limits');
+        await panel.waitFor();
+        const box = await panel.boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= height);
+        await page.getByRole('button', { name: 'Chat', exact: true }).tap();
+        assert.equal(await panel.isVisible(), false);
+        await page.setViewportSize({ width, height: 385 });
+        await page.locator('textarea[name=Prompt]').fill('Short viewport draft');
+        const sendButton = await page.locator('[data-chat-submit]').boundingBox();
+        assert.ok(sendButton.y + sendButton.height <= 385);
+        await page.close();
+    }
 }
 
 async function verify(browser, url, requests) {
@@ -547,7 +689,11 @@ async function verify(browser, url, requests) {
     await checkLayouts(page);
     await page.setViewportSize({ width: 1440, height: 960 });
     await page.goto(original);
+    await page.getByRole('button', {name: 'Delete current chat'}).click();
+    await page.locator('#delete-chat [value=cancel]').click();
+    assert.equal(await page.locator('.recent-list a').count(), 2);
     await page.locator('[data-chat-clear]').click();
+    await page.locator('#delete-chat [value=delete]').click();
     await page.waitForURL(location => !location.searchParams.has('conversationId'));
     assert.equal(await page.locator('.recent-list a').count(), 1);
     await page.reload();
@@ -559,6 +705,9 @@ async function verify(browser, url, requests) {
     await checkUnansweredPrompt(page, requests, 'Enter');
     await checkReplyMotion(page);
     await checkSidebarDelete(page);
+    await checkStoppedRetry(page, url, requests, false);
+    await checkStoppedRetry(page, url, requests, true);
+    await checkSmallScreens(browser, url);
     await checkDefaults(page, requests);
     await checkInvalidMode(page, requests);
     await checkBlockedStorage(page, url);
@@ -578,6 +727,7 @@ async function main() {
             Ollama__BaseUrl: 'http://127.0.0.1:' + fixture.address().port }
     });
     let browser;
+
     try {
         const url = await waitForApp(app);
         assert.ok(existsSync(path.join(data, 'novaris.db')), 'Expected isolated database before sending prompts');

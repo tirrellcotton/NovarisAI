@@ -18,7 +18,9 @@ function setup(t) {
         querySelectorAll: selector => selector === "section" ? [root] : links,
         querySelector(selector) {
             if (selector === "[aria-current]") return links.find(link => link.current);
+
             if (selector === "a:not([hidden])") return links.find(link => !link.hidden);
+
             if (selector.startsWith("a[data-chat-id=")) {
                 return links.find(link => selector === `a[data-chat-id="${link.dataset.chatId}"]`);
             }

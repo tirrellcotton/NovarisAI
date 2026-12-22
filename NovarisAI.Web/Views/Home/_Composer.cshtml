@@ -8,19 +8,24 @@
     <div asp-validation-summary="ModelOnly" class="chat__validation chat__validation--summary"></div>
     <span asp-validation-for="PromptPreset" class="chat__validation"></span>
     <span asp-validation-for="Prompt" class="chat__validation"></span>
-    <p class="chat__request-status" role="status" data-chat-request-status></p>
-    <p class="chat__validation chat__validation--request" role="alert" data-chat-request-error></p>
+    <div class="request-feedback">
+        <p class="chat__request-status" role="status" data-chat-request-status></p>
+        <p class="chat__validation chat__validation--request" role="alert" data-chat-request-error></p>
+        <button type="button" class="clear" data-chat-retry hidden>Retry</button>
+    </div>
     <div class="composer">
         <ul class="attachment-list" aria-label="Selected attachments" data-attachment-list></ul>
-        <p class="attachment-note">Extracted text is saved with this chat and sent to the configured model. Limit of 16,000 file characters per chat.</p>
+        <p class="attachment-note">Extracted text is saved with this chat and sent to the configured model.</p>
         <span class="generation-status" role="status">Generating response…</span>
         <textarea asp-for="Prompt" class="chat__textarea" rows="2" aria-label="Prompt"
                   aria-describedby="prompt-keyboard-hint" placeholder="Message Novaris AI…"></textarea>
         <div class="composer-tools">
             <select asp-for="PromptPreset" aria-label="Assistant mode" data-chat-preset>
+
                 @foreach (var group in AssistantCatalog.All.GroupBy(mode => mode.Category))
                 {
                     <optgroup label="@group.Key">
+
                         @foreach (var mode in group)
                         {
                             var defaultModel = ChatModelOptions.DefaultFor(mode.Preset);
@@ -46,6 +51,18 @@
                 </svg>
                 <span class="sr-only" id="attachment-help">Choose or drop up to 5 text, code, PDF, DOCX, XLSX or PPTX files. Maximum 10 MiB each and 25 MiB total.</span>
             </label>
+            <div class="attachment-help" data-attachment-help>
+                <button type="button" class="attachment-help__trigger" aria-label="File attachment limits"
+                        aria-controls="attachment-limits" aria-expanded="false" data-attachment-help-trigger>
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.1 1.9c-1 .8-1.6 1.2-1.6 2.6M12 17h.01"/></svg>
+                </button>
+                <div id="attachment-limits" class="attachment-help__panel" data-attachment-help-panel>
+                    <strong>File attachments</strong>
+                    <p>Choose or drop text, code, CSV, PDF, DOCX, XLSX or PPTX files. Up to 5 files per message, 10 MiB each, and 25 MiB combined.</p>
+                    <p>Extracted text is saved with this chat and sent to the configured model. The chat limit is 16,000 extracted characters.</p>
+                    <p data-attachment-remaining="@Model.RemainingAttachmentCharacters">@Model.RemainingAttachmentCharacters.ToString("N0") characters remaining in this chat.</p>
+                </div>
+            </div>
             <div class="chat__prompt-options" data-chat-prompt-options hidden>
                 <div class="reasoning-option" data-reasoning hidden>
                     <label>

@@ -22,6 +22,7 @@ internal sealed class OfficePackage(ZipArchive archive, CancellationToken cancel
         var contentType = $"application/vnd.openxmlformats-officedocument.{documentType}.main+xml";
         var matches = manifest.Elements(ContentTypes + "Override")
             .Where(x => (string?)x.Attribute("PartName") == "/" + mainPath).ToList();
+
         if (matches.Count != 1 || (string?)matches[0].Attribute("ContentType") != contentType)
             throw new InvalidDataException();
 
@@ -38,9 +39,11 @@ internal sealed class OfficePackage(ZipArchive archive, CancellationToken cancel
         if (archive.Entries.Count > 1024) throw new InvalidDataException();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long budget = MaxPackageBytes;
+
         foreach (var entry in archive.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
+
             if (!names.Add(entry.FullName) || entry.Length > budget || entry.IsEncrypted ||
                 entry.Name.StartsWith("vbaProject", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException();
@@ -52,6 +55,7 @@ internal sealed class OfficePackage(ZipArchive archive, CancellationToken cancel
     {
         var links = Read($"{folder}/_rels/{file}.rels", Relationships + "Relationships");
         var targets = new Dictionary<string, string>(StringComparer.Ordinal);
+
         foreach (var link in links.Elements(Relationships + "Relationship"))
         {
             if ((string?)link.Attribute("Type") != $"http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}")
@@ -59,6 +63,7 @@ internal sealed class OfficePackage(ZipArchive archive, CancellationToken cancel
             var target = (string?)link.Attribute("Target") ?? throw new InvalidDataException();
             var id = (string?)link.Attribute("Id") ?? throw new InvalidDataException();
             var path = target.StartsWith('/') ? target[1..] : $"{folder}/{target}";
+
             if ((string?)link.Attribute("TargetMode") == "External" || !path.StartsWith(folder + "/", StringComparison.Ordinal)
                 || path.Contains("..", StringComparison.Ordinal) || !targets.TryAdd(id, path))
                 throw new InvalidDataException();
@@ -71,13 +76,16 @@ internal sealed class OfficePackage(ZipArchive archive, CancellationToken cancel
     public XElement Read(string path, XName root)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
         if (!readParts.Add(path)) throw new InvalidDataException();
         var entry = archive.GetEntry(path) ?? throw new InvalidDataException();
+
         if (entry.Length > MaxPartBytes || entry.Length > remainingBytes) throw new InvalidDataException();
         remainingBytes -= (int)entry.Length;
         using var input = entry.Open();
         var bytes = new byte[(int)entry.Length];
         input.ReadExactly(bytes);
+
         if (input.ReadByte() != -1) throw new InvalidDataException();
         using var buffer = new MemoryStream(bytes, writable: false);
         var settings = new XmlReaderSettings
@@ -94,6 +102,7 @@ internal sealed class OfficePackage(ZipArchive archive, CancellationToken cancel
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 remainingNodes -= 1 + reader.AttributeCount;
+
                 if (remainingNodes < 0 || reader.Depth > 96) throw new InvalidDataException();
             }
         }

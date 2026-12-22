@@ -31,8 +31,10 @@ function element() {
         },
         replaceChildren() { this.children = []; },
         remove() {
+            if (!this.parentElement) return;
             const siblings = this.parentElement.children;
             siblings.splice(siblings.indexOf(this), 1);
+            this.parentElement = null;
         },
         focus() { this.focused = true; }
     };
@@ -43,6 +45,8 @@ function setup(t, { optionalControls = true, missingSelector } = {}) {
     const submit = element();
     const stop = element();
     const status = element();
+    const retry = element();
+    const pendingMessage = element();
     const submitStatus = element();
     const panel = element();
     const history = element();
@@ -62,14 +66,17 @@ function setup(t, { optionalControls = true, missingSelector } = {}) {
     clearForm.selectors.set("[data-chat-clear]", clearButton);
     form.selectors = new Map([
         ["[data-chat-submit]", submit], ["[data-chat-stop]", stop],
+        ["[data-chat-retry]", retry], ["[data-pending-message]", pendingMessage],
         ["[data-chat-request-status]", status], ["[data-chat-conversation-id]", conversation],
         ["[name=Prompt]", prompt], ["input[name=__RequestVerificationToken]", token]
     ]);
+
     if (optionalControls) form.selectors.set("[data-chat-request-error]", errors);
     form.selectors.delete(missingSelector);
     const documentElements = new Map([
         ["[data-chat-request-form]", form], ["[data-chat-response]", panel]
     ]);
+
     if (optionalControls) documentElements.set("[data-chat-clear-form]", clearForm);
     const windowEvents = {};
     const locations = [];
@@ -79,6 +86,7 @@ function setup(t, { optionalControls = true, missingSelector } = {}) {
     }));
     setGlobal(t, "window", {
         addEventListener: (name, callback) => windowEvents[name] = callback,
+        confirm: () => true,
         getComputedStyle: () => ({ overflowY: "auto" }),
         requestAnimationFrame() {},
         location: { href: "https://example.com/chat?model=phi4" },
@@ -94,9 +102,12 @@ function setup(t, { optionalControls = true, missingSelector } = {}) {
     setGlobal(t, "FormData", class extends Map {
         constructor(source) {
             super();
+
             if (source === form) {
                 this.set("Prompt", prompt.value);
                 this.set("conversationId", conversation.value);
+                this.set("PendingMessageId", pendingMessage.value);
+                if (form.selectedFile) this.set("Files", form.selectedFile);
             }
         }
         append(name, value) { this.set(name, value); }
@@ -105,7 +116,8 @@ function setup(t, { optionalControls = true, missingSelector } = {}) {
     const dispatch = (target, name) => target.events[name]({ preventDefault() {} });
     return {
         form, submit, stop, status, submitStatus, panel, history, errors, conversation,
-        prompt, clearForm, clearButton, locations, highlighted, windowEvents, events,
+        prompt, retry, pendingMessage, clearForm, clearButton, locations, highlighted, windowEvents, events,
+        retryRequest: () => dispatch(retry, "click"),
         send: () => dispatch(form, "submit"),
         clear: () => dispatch(clearForm, "submit"),
         stopRequest: () => dispatch(stop, "click"),
@@ -181,7 +193,7 @@ test("failed requests display the server error and remove the empty assistant me
     assertIdle(ui);
 });
 
-test("stopping a stream keeps partial content and restores the prompt", async t => {
+test("stopping a stream keeps partial content and offers Retry", async t => {
     const ui = setup(t);
     let contentReceived;
     const received = new Promise(resolve => contentReceived = resolve);
@@ -206,8 +218,9 @@ test("stopping a stream keeps partial content and restores the prompt", async t 
     ui.stopRequest();
     await pending;
     assert.equal(ui.assistant().textContent, "Partial");
-    assert.equal(ui.prompt.value, "Explain this");
-    assert.equal(ui.prompt.focused, true);
+    assert.equal(ui.prompt.value, "");
+    assert.equal(ui.retry.hidden, false);
+    assert.equal(ui.retry.focused, true);
     assert.equal(ui.status.textContent, "Request stopped.");
     assert.equal(released, true);
     assertIdle(ui);
@@ -224,7 +237,7 @@ test("clearing history sends the current conversation and resets the page", asyn
     assert.equal(ui.panel.hidden, true);
     assert.equal(ui.conversation.value, "");
     assert.equal(ui.locations.at(-1).searchParams.has("conversationId"), false);
-    assert.equal(ui.status.textContent, "Conversation history cleared.");
+    assert.equal(ui.status.textContent, "Chat deleted.");
     assert.equal(ui.clearForm.attributes.has("aria-busy"), false);
     assertIdle(ui);
 });
@@ -245,5 +258,59 @@ test("chat works without optional history controls and request error feedback", 
     await ui.send();
     assert.equal(ui.assistant().textContent, "Hello");
     ui.windowEvents.pageshow();
+    assertIdle(ui);
+});
+
+test("Stop before the first chunk waits for saved IDs and Retry reuses the original message", async t => {
+    const ui = setup(t);
+    ui.form.selectedFile = new File(["context"], "notes.txt");
+    let acknowledge;
+    let originalSignal;
+    t.mock.method(globalThis, "fetch", async (_, { signal, body }) => {
+        assert.equal(body.get("Files"), ui.form.selectedFile);
+        originalSignal = signal;
+        return new Promise(resolve => { acknowledge = resolve; });
+    });
+    const first = ui.send();
+    ui.stopRequest();
+    assert.equal(originalSignal.aborted, false);
+    acknowledge(new Response("", {
+        headers: { "X-Conversation-Id": "42", "X-Pending-Message-Id": "17" }
+    }));
+    await first;
+    assert.equal(originalSignal.aborted, true);
+    assert.equal(ui.history.children.length, 1);
+    assert.equal(ui.retry.hidden, false);
+
+    ui.prompt.value = "Different draft";
+    t.mock.method(globalThis, "fetch", async () => new Response("Retried"));
+    await ui.retryRequest();
+    const request = fetch.mock.calls[0].arguments[1].body;
+    assert.equal(request.get("ConversationId"), "42");
+    assert.equal(request.get("PendingMessageId"), "17");
+    assert.equal(request.has("Prompt"), false);
+    assert.equal(request.has("Files"), false);
+    assert.equal(ui.history.children.length, 2);
+    assert.equal(ui.assistant().textContent, "Retried");
+    assert.equal(ui.prompt.value, "Different draft");
+    assert.equal(ui.retry.hidden, true);
+});
+
+test("an error record after acknowledgement offers Retry without displaying the error as assistant text", async t => {
+    const ui = setup(t);
+    t.mock.method(globalThis, "fetch", async () => new Response(
+        JSON.stringify({ text: "Partial" }) + "\n" +
+        JSON.stringify({ error: "Model unavailable" }) + "\n",
+        { headers: {
+            "Content-Type": "application/x-ndjson",
+            "X-Conversation-Id": "42",
+            "X-Pending-Message-Id": "17"
+        } }
+    ));
+    await ui.send();
+    assert.equal(ui.errors.textContent, "Model unavailable");
+    assert.equal(ui.assistant().textContent, "Partial");
+    assert.equal(ui.pendingMessage.value, "17");
+    assert.equal(ui.retry.hidden, false);
     assertIdle(ui);
 });

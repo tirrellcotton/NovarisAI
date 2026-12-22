@@ -29,6 +29,7 @@
             <button type="button" data-category="All">All assistants <small>@AssistantCatalog.All.Count</small></button>
             <button type="button" data-category="Favorites">Favorites <small></small></button>
             <button type="button" data-category="Recent">Recent <small></small></button>
+
             @foreach (var group in AssistantCatalog.All.GroupBy(mode => mode.Category))
             {
                 <button type="button" data-category="@group.Key">
@@ -40,6 +41,7 @@
         <div class="picker-results">
             <h3 aria-live="polite" data-results></h3>
             <p data-empty hidden></p>
+
             @foreach (var mode in AssistantCatalog.All)
             {
                 <div class="picker-row" data-mode="@mode.Preset" data-group="@mode.Category">
