@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using NovarisAI.BusinessLogic;
 using NovarisAI.Core.Models;
 
 namespace NovarisAI.Web.Models;
@@ -27,6 +28,9 @@ public class ChatViewModel
     public bool? Think => ChatModelOptions.SupportsThinking(ActiveModel.Value) ? Reasoning : null;
 
     public int? PendingMessageId { get; set; }
+
+    [BindNever]
+    public int RemainingAttachmentCharacters { get; set; } = AttachmentManager.TextBudget;
 
     [Display(Name="Ask Novaris AI")]
     public string? Prompt { get; set; }

@@ -58,6 +58,7 @@ internal static class DatabaseMaintenance
 
         var temporary = Path.Combine(Path.GetDirectoryName(destination)!, Path.GetRandomFileName());
         File.Open(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None).Dispose();
+
         try
         {
             CreateSnapshot(source, temporary);
@@ -84,10 +85,12 @@ internal static class DatabaseMaintenance
         // Publish a self-contained file even if the source database uses WAL.
         using var journal = snapshot.CreateCommand();
         journal.CommandText = "PRAGMA journal_mode=DELETE";
+
         if (!string.Equals(journal.ExecuteScalar() as string, "delete", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException();
 
         VerifyIntegrity(snapshot);
+
         if (ReadCounts(snapshot) != expected)
             throw new InvalidDataException();
     }
@@ -100,6 +103,7 @@ internal static class DatabaseMaintenance
         // Older databases are backed up before the first launch upgrades their schema.
         command.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='MessageAttachments'";
         long? attachments = null;
+
         if (command.ExecuteScalar() is not null)
         {
             command.CommandText = "SELECT COUNT(*) FROM MessageAttachments";
@@ -111,6 +115,7 @@ internal static class DatabaseMaintenance
                    (SELECT COUNT(*) FROM ConversationMessages)
             """;
         using var reader = command.ExecuteReader();
+
         if (!reader.Read())
             throw new InvalidDataException();
 
@@ -121,6 +126,7 @@ internal static class DatabaseMaintenance
     {
         using var command = database.CreateCommand();
         command.CommandText = "PRAGMA integrity_check";
+
         if (command.ExecuteScalar() as string != "ok")
             throw new InvalidDataException();
     }
@@ -129,6 +135,7 @@ internal static class DatabaseMaintenance
     {
         var options = new SqliteConnectionStringBuilder { DataSource = path, Mode = mode, Pooling = false };
         var connection = new SqliteConnection(options.ConnectionString);
+
         try
         {
             connection.Open();

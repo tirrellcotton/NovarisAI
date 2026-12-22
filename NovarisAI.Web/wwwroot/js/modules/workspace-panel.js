@@ -18,7 +18,10 @@ class ResponsePanel {
     pinned;
     selected;
     showSource = false;
+    needsRender = true;
     controls = document.querySelectorAll("button[data-view]");
+    narrowLayout = window.matchMedia("(max-width: 900px)");
+    /** Links the panel to its conversation and the template for opening individual replies. */
     constructor(workspace, panel, history, template) {
         this.workspace = workspace;
         this.panel = panel;
@@ -31,28 +34,48 @@ class ResponsePanel {
     }
     /** Wires the toolbar, keyboard dismissal and the initial conversation. */
     initialize() {
+        this.narrowLayout.addEventListener("change", /** Adapt the same controls when the viewport changes. */ () => this.updateLayoutControls());
+        this.updateLayoutControls();
         for (const control of this.controls) {
-            control.addEventListener("mouseenter", () => delete control.dataset.dismissed);
-            control.addEventListener("focus", () => delete control.dataset.dismissed);
-            control.addEventListener("click", () => {
+            control.addEventListener("mouseenter",
+            /** Allows a dismissed hint to reappear when the pointer returns. */
+            () => delete control.dataset.dismissed);
+            control.addEventListener("focus",
+            /** Restores the hint for a new keyboard visit. */
+            () => delete control.dataset.dismissed);
+            control.addEventListener("click",
+            /** Dismisses the hint when applying the chosen layout. */
+            () => {
                 control.dataset.dismissed = "";
                 this.setView(control.dataset.view);
             });
         }
-        this.element("[data-panel-close]").addEventListener("click", () => this.close());
-        this.element("[data-panel-expand]").addEventListener("click", () => {
+        this.element("[data-panel-close]").addEventListener("click",
+        /** Returns to chat and restores focus. */
+        () => this.close());
+        this.element("[data-panel-expand]").addEventListener("click",
+        /** Switches between full-width and split views. */
+        () => {
             this.setView(this.workspace.dataset.view === "expanded" ? "split" : "expanded");
         });
-        this.element("[data-panel-copy]").addEventListener("click", () => void this.copy());
-        this.element("[data-panel-source]").addEventListener("click", () => {
+        this.element("[data-panel-copy]").addEventListener("click",
+        /** Starts copying without blocking the toolbar. */
+        () => void this.copy());
+        this.element("[data-panel-source]").addEventListener("click",
+        /** Switches the selected reply between Markdown source and preview. */
+        () => {
             this.showSource = !this.showSource;
             this.render();
         });
-        document.addEventListener("keydown", event => {
+        document.addEventListener("keydown",
+        /** Handles Escape only when another control has not already consumed it. */
+        event => {
             if (event.key !== "Escape" || event.defaultPrevented)
                 return;
-            // Dismiss visible hints before closing the workspace underneath them.
-            const hints = [...this.controls].filter(button => button.matches(":is(:hover, :focus-visible):not([data-dismissed])"));
+            /** Dismiss visible hints before closing the workspace underneath them. */
+            const hints = [...this.controls].filter(
+            /** Includes only visible hints that have yet to be dismissed. */
+            button => button.matches(":is(:hover, :focus-visible):not([data-dismissed])"));
             for (const button of hints)
                 button.dataset.dismissed = "";
             if (!hints.length && !this.panel.hidden)
@@ -61,16 +84,52 @@ class ResponsePanel {
         this.observeReplies();
         this.setView("chat");
     }
+    /** Names the single response pane and keeps its selected state accurate at narrow widths. */
+    updateLayoutControls() {
+        const response = document.querySelector('button[data-view="split"]');
+        if (response) {
+            const label = this.narrowLayout.matches ? "Response" : "Split View";
+            response.setAttribute("aria-label", label);
+            response.querySelector("[data-layout-label]").textContent = label;
+            response.querySelector('[role="tooltip"]').textContent = this.narrowLayout.matches
+                ? "Read the selected response. Return to Chat to send another prompt."
+                : "Follow the latest reply or keep one open while you chat.";
+        }
+        this.updatePressedControls();
+        this.updateExpandLabel();
+    }
+    /** Keeps the response toolbar action named for the current layout. */
+    updateExpandLabel() {
+        const expand = this.element("[data-panel-expand]");
+        expand.title = this.workspace.dataset.view === "expanded"
+            ? (this.narrowLayout.matches ? "Restore response view" : "Restore split view")
+            : "Expand workspace";
+        expand.setAttribute("aria-label", expand.title);
+    }
+    /** Maps the full width response back to its visible Response tab on narrow screens. */
+    updatePressedControls() {
+        const view = this.workspace.dataset.view;
+        for (const control of this.controls) {
+            const pressed = control.dataset.view === view ||
+                (this.narrowLayout.matches && view === "expanded" && control.dataset.view === "split");
+            control.setAttribute("aria-pressed", String(pressed));
+        }
+    }
     /** Ignore token-by-token text changes until the Markdown renderer marks a reply complete. */
     observeReplies() {
-        const observer = new MutationObserver(records => {
-            if (records.some(record => record.target === this.history ||
+        const observer = new MutationObserver(
+        /** Refreshes the selection once per relevant batch of changes. */
+        records => {
+            if (records.some(
+            /** Detects history changes and replies that have finished rendering. */
+            record => record.target === this.history ||
                 (record.type === "attributes" && record.target.matches(messageSelector)))) {
                 this.syncReplies();
             }
         });
         observer.observe(this.history, { childList: true, subtree: true, attributeFilter: ["class"] });
     }
+    /** Adds controls to completed replies and follows the latest reply unless a pin is still valid. */
     syncReplies() {
         const replies = Array.from(this.history.querySelectorAll(messageSelector));
         for (const reply of replies) {
@@ -86,9 +145,12 @@ class ResponsePanel {
             this.render();
         }
     }
+    /** Adds a button beside the reply so it can stay open during follow-up questions. */
     attachButton(reply) {
         const button = this.template.content.firstElementChild.cloneNode(true);
-        button.addEventListener("click", () => {
+        button.addEventListener("click",
+        /** Pins the reply and moves focus into the split workspace. */
+        () => {
             this.pinned = reply;
             this.syncReplies();
             this.setView("split");
@@ -96,37 +158,38 @@ class ResponsePanel {
         });
         reply.after(button);
     }
+    /** Applies the requested layout and releases any pinned reply when returning to chat. */
     setView(view) {
-        const wasHidden = this.panel.hidden;
         this.workspace.dataset.view = view;
         this.panel.hidden = view === "chat";
-        if (this.panel.hidden)
+        if (this.panel.hidden && !this.narrowLayout.matches)
             this.pinned = undefined;
-        for (const control of this.controls) {
-            control.setAttribute("aria-pressed", String(control.dataset.view === view));
-        }
-        const expand = this.element("[data-panel-expand]");
-        expand.title = view === "expanded" ? "Restore split view" : "Expand workspace";
-        expand.setAttribute("aria-label", expand.title);
+        this.updatePressedControls();
+        this.updateExpandLabel();
         this.syncReplies();
-        if (wasHidden && !this.panel.hidden)
+        if (this.needsRender && !this.panel.hidden)
             this.renderContent();
         this.updateButtons();
     }
+    /** Marks the reply currently visible in the workspace as pressed. */
     updateButtons() {
         for (const button of this.history.querySelectorAll(".open-workspace")) {
             const active = !this.panel.hidden && button.previousElementSibling === this.selected;
             button.setAttribute("aria-pressed", String(active));
         }
     }
+    /** Returns focus to the pinned reply’s button or the chat view control. */
     close() {
         const trigger = this.pinned?.nextElementSibling;
+        this.pinned = undefined;
         this.setView("chat");
         (trigger ?? document.querySelector('button[data-view="chat"]'))?.focus();
     }
+    /** Returns the selected reply’s Markdown, falling back to its visible text or an empty string. */
     markdown() {
         return this.selected?.dataset.source ?? this.selected?.textContent ?? "";
     }
+    /** Resets scrolling and feedback before refreshing the selected reply and toolbar. */
     render() {
         this.element("[data-panel-empty]").hidden = !!this.selected;
         this.element("[data-panel-source]").disabled = !this.selected;
@@ -137,6 +200,7 @@ class ResponsePanel {
         this.renderContent();
         this.updateButtons();
     }
+    /** Clears stale content and displays the selected source or preview when the panel is open. */
     renderContent() {
         const preview = this.element("[data-panel-preview]");
         const raw = this.element("[data-panel-raw]");
@@ -144,15 +208,17 @@ class ResponsePanel {
         raw.hidden = !this.selected || !this.showSource;
         preview.replaceChildren();
         raw.textContent = raw.hidden || this.panel.hidden ? "" : this.markdown();
-        if (this.panel.hidden)
+        this.needsRender = Boolean(this.panel.hidden);
+        if (this.needsRender)
             return;
         if (!preview.hidden && this.selected) {
-            // Only clone the sanitized, highlighted DOM. Raw Markdown is always literal text.
+            /** Only clone the sanitized, highlighted DOM. Raw Markdown is always literal text. */
             const fragment = this.selected.cloneNode(true);
             preview.append(...fragment.childNodes);
             addTableCharts(preview);
         }
     }
+    /** Copies the reply as Markdown and reports whether manual copying is needed. */
     async copy() {
         const status = this.element(".workspace-panel__status");
         try {

@@ -19,9 +19,16 @@ function New-TestDeployment {
 function Assert-TestInstall {
     param($Paths)
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut($Paths.DesktopLink)
+
     if ($link.TargetPath -ne (Join-Path $Paths.App 'NovarisAI.Launcher.exe')) { throw 'Wrong launcher.' }
     $database = Join-Path $Paths.Data 'novaris.db'
-    & node --no-warnings -e "const db = new (require('node:sqlite').DatabaseSync)(process.argv[1],{readOnly:true}); if(db.prepare('SELECT Content FROM ConversationMessages').get()?.Content !== 'Test conversation') process.exit(1)" $database
+    $check = @'
+const db = new (require('node:sqlite').DatabaseSync)(process.argv[1], { readOnly: true });
+
+if (db.prepare('SELECT Content FROM ConversationMessages').get()?.Content !== 'Test conversation') process.exit(1);
+'@
+    & node --no-warnings -e $check $database
+
     if ($LASTEXITCODE) { throw 'Conversation was lost.' }
 }
 
@@ -30,23 +37,27 @@ function Assert-TestAttachment {
     $check = @'
 const db = new (require('node:sqlite').DatabaseSync)(process.argv[1], { readOnly: true });
 const attachment = db.prepare('SELECT * FROM MessageAttachments WHERE ConversationMessageId=1').get();
+
 if (attachment?.FileName !== 'example.py' || attachment.SizeBytes !== 8 || attachment.ExtractedText !== 'print(1)') {
     process.exit(1);
 }
 db.close();
 '@
     & node --no-warnings -e $check $Database
+
     if ($LASTEXITCODE) { throw 'Test attachment was lost or modified.' }
 }
 
 function Test-DeploymentConflict {
     $paths = New-NovarisPaths $testRoot $desktop $testRoot
     $lock = [IO.File]::Open($paths.DeploymentLock, 'OpenOrCreate', 'ReadWrite', 'None')
+
     try {
         Invoke-NovarisDeployment $paths Update
         throw 'Concurrent deployment accepted.'
     } catch {
         if ($_.Exception.Message -notlike 'Cannot acquire the deployment lock*') { throw }
+
         if (Test-Path $paths.Backup) { throw 'Contended update modified backups.' }
     } finally { $lock.Dispose() }
 }
@@ -57,8 +68,10 @@ function Test-ParallelChecks {
     $checks = 1..2 | ForEach-Object {
         Start-Process $exe -ArgumentList '--check' -PassThru -WindowStyle Hidden
     }
+
     foreach ($check in $checks) { Wait-NovarisLauncher $check '--check' }
     $listeners = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+
     if ($listeners.Port -contains 58318) { throw 'Check left a running server.' }
 }
 
@@ -79,21 +92,26 @@ server.listen(0, '127.0.0.1', () => fs.writeFileSync('fixture.json',
     $config = Join-Path $Paths.Config 'appsettings.json'
     $originalConfig = [IO.File]::ReadAllText($config)
     $port = $env:NOVARIS_LAUNCHER_PORT
+
     try {
         $info = Join-Path $testRoot 'fixture.json'
+
         for ($i = 0; $i -lt 100 -and !(Test-Path $info); $i++) { Start-Sleep -Milliseconds 100 }
         $settings = Get-Content $info -Raw | ConvertFrom-Json
         $child = Get-Process -Id $settings.child
         $url = "http://127.0.0.1:$($settings.port)/ollama/"
         Set-Content $config (@{ Ollama = @{ BaseUrl = $url } } | ConvertTo-Json)
         Invoke-NovarisLauncher $Paths.App '--check'
+
         if ((Get-Content (Join-Path $testRoot 'requests.txt') -First 1) -ne '/ollama/api/version') {
             throw 'Launcher discarded the Ollama base path.'
         }
         Test-ListenerOwnership $Paths $settings.port
+
         try { Wait-NovarisLauncher $mock '--check' 1 }
         catch {
             if ($_.Exception.Message -notlike 'Launcher timed out*') { throw }
+
             if (!$mock.HasExited -or !$child.HasExited) { throw 'Timed out process tree survived.' }
             return
         }
@@ -110,15 +128,19 @@ function Test-ListenerOwnership {
     $web = Join-Path $Paths.App 'NovarisAI.Web.exe'
     $server = Start-Process $web -WorkingDirectory $Paths.App -WindowStyle Hidden -PassThru `
         -ArgumentList "--urls http://localhost:58318 --Novaris:DataDirectory `"$($Paths.Data)`""
+
     try {
         for ($i = 0; $i -lt 100; $i++) {
             try { Invoke-WebRequest 'http://localhost:58318/' -TimeoutSec 2 | Out-Null; break }
             catch { if ($server.HasExited) { throw }; Start-Sleep -Milliseconds 100 }
         }
+
         if ($i -eq 100) { throw 'Test server did not start.' }
         Invoke-NovarisLauncher $Paths.App '--check'
+
         if ($server.HasExited) { throw 'Reused server was stopped.' }
         $env:NOVARIS_LAUNCHER_PORT = $MockPort
+
         try { Invoke-NovarisLauncher $Paths.App '--check' }
         catch {
             if ($_.Exception.Message -notlike 'Launcher failed during*') { throw }
@@ -133,6 +155,7 @@ function Test-ListenerOwnership {
 function Test-NovarisRollback {
     $paths = New-TestDeployment
     Rename-Item -LiteralPath (Join-Path $paths.Stage 'NovarisAI.Launcher.exe') -NewName 'missing.exe'
+
     try { Invoke-NovarisDeployment $paths Update }
     catch {
         if (!(Test-Path -LiteralPath (Join-Path $paths.Backup 'failed\missing.exe'))) { throw }
@@ -147,6 +170,7 @@ function Test-NovarisRollback {
 [void][IO.Directory]::CreateDirectory($desktop)
 [void][IO.Directory]::CreateDirectory((Join-Path $testRoot 'Programs'))
 Publish-NovarisPackage $repo $package
+
 try {
     $env:LOCALAPPDATA = $testRoot
     $env:NOVARIS_LAUNCHER_PORT = '58318'
@@ -156,6 +180,7 @@ try {
     [IO.Directory]::Move($first.Data, (Join-Path $testRoot 'seed'))
     $seed = Join-Path $testRoot 'seed\novaris.db'
     & (Join-Path $package 'NovarisAI.Web.exe') --backup-db $seed $first.LegacyDb
+
     if ($LASTEXITCODE) { throw 'Could not seed test profile.' }
     $fixture = @'
 const db = new (require('node:sqlite').DatabaseSync)(process.argv[1]);
@@ -166,6 +191,7 @@ db.exec("INSERT INTO ConversationMessages(Id,ConversationId,Role,Content,Created
 db.close();
 '@
     & node --no-warnings -e $fixture $first.LegacyDb
+
     if ($LASTEXITCODE) { throw 'Could not create test conversation.' }
     $original = (Get-FileHash $first.LegacyDb).Hash
     Invoke-NovarisDeployment $first Install
@@ -177,10 +203,12 @@ db.exec("INSERT INTO MessageAttachments(ConversationMessageId,FileName,SizeBytes
 db.close();
 '@
     & node --no-warnings -e $attachment $installedDb
+
     if ($LASTEXITCODE) { throw 'Legacy database did not support attachments after installation.' }
     Test-DeploymentConflict
     Test-ParallelChecks $first
     Test-LauncherEndpoints $first
+
     if ((Get-FileHash $first.LegacyDb).Hash -ne $original) { throw 'Source database changed.' }
     Set-Content -LiteralPath $first.LegacyDb -Value 'Invalid database'
     $update = New-TestDeployment
@@ -192,7 +220,9 @@ db.close();
     $last = New-NovarisPaths $testRoot $desktop $testRoot
     Assert-TestInstall $last
     Invoke-NovarisDeployment $last Uninstall
+
     if ((Test-Path $last.App) -or (Test-Path $last.DesktopLink)) { throw 'Uninstall incomplete.' }
+
     if (!(Test-Path (Join-Path $last.Data 'novaris.db'))) { throw 'Uninstall removed user data.' }
     Assert-TestAttachment $installedDb
     Write-Host 'Install, migration, update and uninstall checks passed.'

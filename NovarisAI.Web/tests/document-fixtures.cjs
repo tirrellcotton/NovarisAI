@@ -9,6 +9,7 @@ function zip(parts) {
     const files = [];
     const directory = [];
     let offset = 0;
+
     for (const [path, xml] of Object.entries(parts)) {
         const name = Buffer.from(path);
         const data = Buffer.from(xml);
@@ -69,6 +70,7 @@ function word(macro = false) {
             <w:body><w:p><w:r><w:t>Orchid</w:t></w:r><w:r><w:t>Plan</w:t></w:r></w:p>
             <w:p><w:r><w:t>Approve pilot project</w:t></w:r></w:p></w:body></w:document>`
     };
+
     if (macro) parts['word/vbaProject.bin'] = 'inert fixture';
     return fixture('plan.docx', 'wordprocessingml.document', 'word/document.xml', parts,
         ['OrchidPlan', 'Approve pilot project'], macro ? { 'word/vbaProject.bin': 'application/vnd.ms-office.vbaProject' } : {});

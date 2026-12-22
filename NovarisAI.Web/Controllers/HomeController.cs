@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using NovarisAI.BusinessLogic;
 using NovarisAI.Core.Interfaces;
@@ -59,7 +60,7 @@ public class HomeController(
 
         if (!ModelState.IsValid)
         {
-            model.Messages = await GetMessagesAsync(model.ConversationId, cancellationToken);
+            await LoadMessagesAsync(model, cancellationToken);
             return await ChatViewAsync(model, cancellationToken);
         }
         
@@ -68,10 +69,11 @@ public class HomeController(
         try
         {
             conversation = await PrepareConversationAsync(model, cancellationToken);
+
             if (conversation is null)
             {
                 ModelState.AddModelError(nameof(model.Prompt), "Enter a prompt or reopen the conversation.");
-                model.Messages = await GetMessagesAsync(model.ConversationId, cancellationToken);
+                await LoadMessagesAsync(model, cancellationToken);
                 return await ChatViewAsync(model, cancellationToken);
             }
 
@@ -102,9 +104,7 @@ public class HomeController(
         }
 
         model.ConversationId = conversation?.Id ?? model.ConversationId;
-        model.Messages = conversation is null
-            ? await GetMessagesAsync(model.ConversationId, cancellationToken)
-            : ToViewModels(conversation.Messages);
+        await LoadMessagesAsync(model, cancellationToken, conversation);
 
         return await ChatViewAsync(model, cancellationToken);
     }
@@ -118,6 +118,7 @@ public class HomeController(
 
         var sources = model.Files.Select(file => new AttachmentSource(file.FileName, file.Length, file.OpenReadStream)).ToList();
         var attachments = await attachmentManager.ReadAsync(sources, conversation, model.Prompt, cancellationToken);
+
         if (string.IsNullOrWhiteSpace(model.Prompt))
         {
             var last = conversation?.Messages.MaxBy(message => message.Id);
@@ -157,9 +158,12 @@ public class HomeController(
             return;
         }
 
+        var framed = Request.Headers.Accept == "application/x-ndjson";
+
         try
         {
             var conversation = await PrepareConversationAsync(model, cancellationToken);
+
             if (conversation is null)
             {
                 Response.StatusCode = StatusCodes.Status400BadRequest;
@@ -167,31 +171,8 @@ public class HomeController(
                 return;
             }
 
-            Response.ContentType = "text/plain; charset=utf-8";
-            Response.Headers.CacheControl = "no-cache";
-            Response.Headers["X-Conversation-Id"] = conversation.Id.ToString();
-            Response.Headers["X-Pending-Message-Id"] = conversation.Messages.Max(message => message.Id).ToString();
-
-            var response = new StringBuilder();
-
-            // Stream the response from the Ollama service in real-time, sending chunks of data to the client as
-            // they are received.
-            await foreach (var chunk in ollamaService.AskStreamAsync(
-                               ToOllamaMessages(conversation),
-                               model.ActiveModel.Value,
-                               model.PromptPreset,
-                               cancellationToken, model.Think))
-            {
-                response.Append(chunk);
-                await Response.WriteAsync(chunk, cancellationToken);
-                await Response.Body.FlushAsync(cancellationToken);
-            }
-
-            if (response.Length > 0)
-            {
-                await conversationManager.AddMessageAsync(conversation, "assistant", response.ToString(), 
-                    cancellationToken);
-            }
+            await AcknowledgeMessageAsync(conversation, framed, cancellationToken);
+            await StreamReplyAsync(model, conversation, framed, cancellationToken);
         }
         catch (AttachmentException ex)
         {
@@ -211,7 +192,7 @@ public class HomeController(
                 Response.StatusCode = StatusCodes.Status504GatewayTimeout;
             }
 
-            await Response.WriteAsync("The request was canceled or timed out.", CancellationToken.None);
+            await WriteStreamErrorAsync("The request was canceled or timed out.", framed);
         }
         catch (HttpRequestException ex)
         {
@@ -222,9 +203,7 @@ public class HomeController(
                 Response.StatusCode = StatusCodes.Status502BadGateway;
             }
 
-            await Response.WriteAsync(
-                $"Unable to communicate with Ollama: {ex.Message}",
-                CancellationToken.None);
+            await WriteStreamErrorAsync($"Unable to communicate with Ollama: {ex.Message}", framed);
         }
         catch (Exception)
         {
@@ -233,8 +212,54 @@ public class HomeController(
                 Response.StatusCode = StatusCodes.Status500InternalServerError;
             }
 
-            await Response.WriteAsync("An unexpected error occurred.", CancellationToken.None);
+            await WriteStreamErrorAsync("An unexpected error occurred.", framed);
         }
+    }
+
+    // A framed response can report later failures after the browser has received the saved message IDs.
+    private async Task AcknowledgeMessageAsync(Conversation conversation, bool framed, CancellationToken cancellationToken)
+    {
+        Response.ContentType = framed ? "application/x-ndjson" : "text/plain; charset=utf-8";
+        Response.Headers.CacheControl = "no-cache";
+        Response.Headers["X-Conversation-Id"] = conversation.Id.ToString();
+        Response.Headers["X-Attachment-Remaining"] = AttachmentManager.RemainingCharacters(conversation.Messages).ToString();
+        Response.Headers["X-Pending-Message-Id"] = conversation.Messages.Max(message => message.Id).ToString();
+
+        if (!framed) return;
+        await Response.StartAsync(cancellationToken);
+        await Response.Body.FlushAsync(cancellationToken);
+    }
+
+    private async Task StreamReplyAsync(ChatViewModel model, Conversation conversation, bool framed,
+        CancellationToken cancellationToken)
+    {
+        var response = new StringBuilder();
+
+        await foreach (var chunk in ollamaService.AskStreamAsync(ToOllamaMessages(conversation),
+                           model.ActiveModel.Value, model.PromptPreset, cancellationToken, model.Think))
+        {
+            response.Append(chunk);
+            var payload = framed ? JsonSerializer.Serialize(new { text = chunk }) + "\n" : chunk;
+            await Response.WriteAsync(payload, cancellationToken);
+            await Response.Body.FlushAsync(cancellationToken);
+        }
+
+        if (response.Length == 0)
+        {
+            if (framed) await WriteStreamErrorAsync("The model returned no text. Please retry.", framed);
+            return;
+        }
+
+        await conversationManager.AddMessageAsync(conversation, "assistant", response.ToString(), cancellationToken);
+    }
+
+    // Preserve HTTP status errors before acknowledgement and signal later errors in the response stream.
+    private async Task WriteStreamErrorAsync(string message, bool framed)
+    {
+        var payload = framed && Response.HasStarted
+            ? JsonSerializer.Serialize(new { error = message }) + "\n"
+            : message;
+        await Response.WriteAsync(payload, CancellationToken.None);
     }
 
     /// <summary>
@@ -301,6 +326,7 @@ public class HomeController(
             : new ChatViewModel
             {
                 ConversationId = conversation.Id,
+                RemainingAttachmentCharacters = AttachmentManager.RemainingCharacters(conversation.Messages),
                 PendingMessageId = conversation.Messages.MaxBy(message => message.Id) is { Role: "user" } last
                     ? last.Id : null,
                 Messages = ToViewModels(conversation.Messages)
@@ -308,18 +334,16 @@ public class HomeController(
     }
 
     /// <summary>
-    /// Retrieves the messages for the specified conversation ID. If the conversation ID is null,
-    /// returns an empty list.
+    /// Restores the transcript and attachment allowance together after a form error.
     /// </summary>
-    /// <param name="conversationId"></param>
-    /// <param name="cancellationToken"></param>
-    /// <returns></returns>
-    private async Task<List<ChatMessageViewModel>> GetMessagesAsync(
-        int? conversationId,
-        CancellationToken cancellationToken)
+    private async Task LoadMessagesAsync(ChatViewModel model, CancellationToken cancellationToken,
+        Conversation? conversation = null)
     {
-        var messages = await conversationManager.GetMessagesAsync(conversationId, cancellationToken);
-        return ToViewModels(messages);
+        IEnumerable<ConversationMessage> messages = conversation is null
+            ? await conversationManager.GetMessagesAsync(model.ConversationId, cancellationToken)
+            : conversation.Messages;
+        model.RemainingAttachmentCharacters = AttachmentManager.RemainingCharacters(messages);
+        model.Messages = ToViewModels(messages);
     }
 
     /// <summary>

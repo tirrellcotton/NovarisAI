@@ -12,7 +12,7 @@
         </button>
         <button type="button" data-view="split" aria-describedby="tip-split" aria-label="Split View" aria-pressed="false">
             <svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
-            Split View
+            <span data-layout-label>Split View</span>
             <span role="tooltip" id="tip-split">Follow the latest reply or keep one open while you chat.</span>
         </button>
         <button type="button" data-view="expanded" aria-describedby="tip-expanded" aria-label="Workspace" aria-pressed="false">
@@ -24,7 +24,7 @@
     <div class="header-actions">
         <form asp-action="ClearHistory" asp-controller="Home" method="post" id="clear-chat" data-chat-clear-form>
             <input type="hidden" name="conversationId" value="@Model.ConversationId" />
-            <button type="submit" class="clear" data-chat-clear aria-label="Clear history" title="Clear history">
+            <button type="submit" class="clear" data-chat-clear aria-label="Delete current chat" title="Delete current chat" disabled>
                 <svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24">
                     <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>
                 </svg>

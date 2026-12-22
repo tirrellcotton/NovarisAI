@@ -8,6 +8,7 @@ export function initializePromptKeyboard(
     const options = form.querySelector<HTMLElement>("[data-chat-prompt-options]");
     const preference = form.querySelector<HTMLInputElement>("[data-chat-enter-to-send]");
     const hint = form.querySelector<HTMLElement>("[data-chat-keyboard-hint]");
+
     if (!options || !preference || !hint) {
         return;
     }
@@ -55,6 +56,7 @@ function submitPromptFromKeyboard(
     }
 
     event.preventDefault();
+
     if (event.repeat || submitButton.disabled || !hasPrompt(form, prompt)) {
         return;
     }
@@ -89,6 +91,6 @@ function storeEnterToSend(enabled: boolean): void {
     try {
         window.localStorage.setItem(enterToSendStorageKey, String(enabled));
     } catch {
-        // The preference still applies to this page when browser storage is unavailable.
+        /** The preference still applies to this page when browser storage is unavailable. */
     }
 }
