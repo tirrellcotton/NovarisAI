@@ -24,8 +24,10 @@ function New-NovarisPaths {
 
 function Assert-NovarisFolder {
     param([string]$Path)
+
     if (!(Test-Path -LiteralPath $Path)) { return }
     $item = Get-Item -LiteralPath $Path -Force
+
     if (!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
         throw "Expected an ordinary directory at $Path."
     }
@@ -33,15 +35,19 @@ function Assert-NovarisFolder {
 
 function Assert-NovarisInstallation {
     param($Paths, [string]$Action)
+
     foreach ($folder in @($Paths.App, $Paths.Data, $Paths.Config, $Paths.Logs, (Split-Path $Paths.Backup),
             (Split-Path $Paths.App), (Split-Path $Paths.Data))) {
         Assert-NovarisFolder $folder
     }
+
     if (!(Test-Path -LiteralPath $Paths.App)) {
         if ($Action -ne 'Install') { throw 'No standalone Novaris AI installation found.' }
         return
     }
+
     if ($Action -eq 'Install') { throw 'Already installed. Run Update-NovarisAI.ps1.' }
+
     foreach ($file in @('NovarisAI.Launcher.exe','NovarisAI.Web.exe','novaris-install.txt')) {
         if (!(Test-Path -LiteralPath (Join-Path $Paths.App $file) -PathType Leaf)) {
             throw 'Unrecognized installation. Nothing was replaced.'
@@ -55,8 +61,10 @@ function Publish-NovarisPackage {
     $launcher = Join-Path $Repository 'NovarisAI.Launcher\NovarisAI.Launcher.csproj'
     $launcherOutput = Join-Path $Repository '.artifacts\launcher-publish'
     & dotnet publish $web -c Release -r win-x64 --self-contained true -o $Output
+
     if ($LASTEXITCODE) { throw 'Web publish failed.' }
     & dotnet publish $launcher -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o $launcherOutput
+
     if ($LASTEXITCODE) { throw 'Launcher publish failed.' }
     Copy-Item -LiteralPath (Join-Path $launcherOutput 'NovarisAI.Launcher.exe') -Destination $Output
     Set-Content -LiteralPath (Join-Path $Output 'novaris-install.txt') -Value 'Novaris AI Windows x64'
@@ -64,6 +72,7 @@ function Publish-NovarisPackage {
 
 function Wait-NovarisLauncher {
     param([Diagnostics.Process]$Process, [string]$Operation, [int]$Timeout = 120000)
+
     if ($Process.WaitForExit($Timeout)) {
         if ($Process.ExitCode -ne 0) { throw "Launcher failed during $Operation. Check NovarisAI\Logs." }
         return
@@ -71,9 +80,12 @@ function Wait-NovarisLauncher {
 
     # Kill(true) waits for neither the launcher nor its children to exit.
     $children = @()
+
     try {
         $children = @(Get-Process | Where-Object { ($_.Parent)?.Id -eq $Process.Id })
+
         if (!$Process.HasExited) { $Process.Kill($true) }
+
         foreach ($item in @($Process) + $children) {
             if (!$item.WaitForExit(10000)) { throw 'Process still running.' }
         }
@@ -89,6 +101,7 @@ function Invoke-NovarisLauncher {
     param([string]$App, [string]$Operation)
     $exe = Join-Path $App 'NovarisAI.Launcher.exe'
     $process = Start-Process -FilePath $exe -WorkingDirectory $App -ArgumentList $Operation -PassThru -WindowStyle Hidden
+
     try { Wait-NovarisLauncher $process $Operation }
     finally { $process.Dispose() }
 }
@@ -97,29 +110,37 @@ function Backup-NovarisData {
     param($Paths, [string]$ToolRoot)
     $database = Join-Path $Paths.Data 'novaris.db'
     $source = $database
+
     if (!(Test-Path -LiteralPath $database)) {
         if (Get-ChildItem -LiteralPath $Paths.Data -Filter 'novaris.db-*') { throw 'Database recovery files need review.' }
+
         if (Test-Path -LiteralPath $Paths.App) { throw 'Installed database missing. Restore it before continuing.' }
+
         if (!(Test-Path -LiteralPath $Paths.LegacyDb)) { return }
         $source = $Paths.LegacyDb
     }
     $snapshot = Join-Path $Paths.Backup 'novaris.db'
     $tool = Join-Path $ToolRoot 'NovarisAI.Web.exe'
     & $tool --backup-db $source $snapshot
+
     if ($LASTEXITCODE) { throw 'Database backup failed.' }
+
     if ($source -ne $database) {
         [IO.File]::Copy($snapshot, $database, $false)
         & $tool --verify-db $database
+
         if ($LASTEXITCODE) { throw 'Database verification failed.' }
     }
 }
 
 function Save-NovarisShortcut {
     param($Paths)
+
     if (!(Test-Path -LiteralPath $Paths.DesktopLink)) { return }
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut($Paths.DesktopLink)
     $oldScript = Join-Path $Paths.Repository '.artifacts\NovarisAI.ps1'
     $expected = Join-Path $Paths.App 'NovarisAI.Launcher.exe'
+
     if ($link.TargetPath -ne $expected -and !$link.Arguments.Contains($oldScript)) {
         throw 'The existing Novaris AI desktop shortcut has an unfamiliar target.'
     }
@@ -139,10 +160,12 @@ function Set-NovarisShortcut {
 
 function Initialize-NovarisFolders {
     param($Paths)
+
     foreach ($folder in @($Paths.Data, $Paths.Config, $Paths.Logs, $Paths.Backup)) {
         [void][IO.Directory]::CreateDirectory($folder)
     }
     $config = Join-Path $Paths.Config 'appsettings.json'
+
     if (!(Test-Path -LiteralPath $config)) {
         Set-Content -LiteralPath $config -Value '{"Ollama":{"BaseUrl":"http://127.0.0.1:11434"}}' -Encoding Ascii
     }
@@ -151,10 +174,13 @@ function Initialize-NovarisFolders {
 function Backup-NovarisLegacy {
     param($Paths)
     $script = Join-Path $Paths.Repository '.artifacts\NovarisAI.ps1'
+
     if (Test-Path -LiteralPath $script) { Copy-Item -LiteralPath $script -Destination $Paths.Backup }
+
     if (!(Test-Path -LiteralPath $Paths.Legacy)) { return }
     Assert-NovarisFolder $Paths.Legacy
     $legacyExe = Join-Path $Paths.Legacy 'NovarisAI.Web.exe'
+
     if (Get-Process -Name NovarisAI.Web -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $legacyExe }) {
         throw 'Close the repository-based web server before installation.'
     }
@@ -163,12 +189,15 @@ function Backup-NovarisLegacy {
 
 function Restore-NovarisSetup {
     param($Paths, [bool]$Activated)
+
     if ($Activated) {
         [IO.Directory]::Move($Paths.App, (Join-Path $Paths.Backup 'failed'))
     }
     $previous = Join-Path $Paths.Backup 'previous'
+
     if (Test-Path -LiteralPath $previous) { [IO.Directory]::Move($previous, $Paths.App) }
     $saved = Join-Path $Paths.Backup 'Novaris AI.lnk'
+
     if (Test-Path -LiteralPath $saved) {
         Copy-Item -LiteralPath $saved -Destination $Paths.DesktopLink -Force
     } elseif ($Activated -and (Test-Path -LiteralPath $Paths.DesktopLink)) {
@@ -179,10 +208,12 @@ function Restore-NovarisSetup {
 function Switch-NovarisPackage {
     param($Paths, [string]$Action)
     $activated = $false
+
     try {
         if ($Action -ne 'Install') {
             [IO.Directory]::Move($Paths.App, (Join-Path $Paths.Backup 'previous'))
         }
+
         if ($Action -eq 'Uninstall') {
             if (Test-Path -LiteralPath $Paths.DesktopLink) {
                 [IO.File]::Move($Paths.DesktopLink, (Join-Path $Paths.Backup 'removed.lnk'))
@@ -208,8 +239,11 @@ function Invoke-NovarisDeploymentCore {
     Initialize-NovarisFolders $Paths
     Write-Host "Backup location: $($Paths.Backup)"
     Save-NovarisShortcut $Paths
+
     if ($Action -eq 'Install') { Backup-NovarisLegacy $Paths }
+
     if ($Action -ne 'Install') { Invoke-NovarisLauncher $Paths.App '--stop' }
+
     $tools = if ($Action -eq 'Uninstall') { $Paths.App } else { $Paths.Stage }
     Backup-NovarisData $Paths $tools
     Switch-NovarisPackage $Paths $Action
@@ -218,11 +252,13 @@ function Invoke-NovarisDeploymentCore {
 
 function Invoke-NovarisDeployment {
     param($Paths, [ValidateSet('Install','Update','Uninstall')][string]$Action, [switch]$Publish)
+
     try {
         $lock = [IO.File]::Open($Paths.DeploymentLock, 'OpenOrCreate', 'ReadWrite', 'None')
     } catch [IO.IOException] {
         throw 'Cannot acquire the deployment lock. Wait for other launches or installations to finish and retry.'
     }
+
     try {
         if ($Publish -and $Action -ne 'Uninstall') {
             Assert-NovarisInstallation $Paths $Action

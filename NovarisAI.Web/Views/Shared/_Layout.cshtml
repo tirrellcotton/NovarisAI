@@ -24,6 +24,7 @@
             }
 
             const theme = storedTheme === "blue" ? "dark" : storedTheme;
+
             if (window.novarisThemes.includes(theme)) {
                 root.dataset.theme = theme;
                 root.dataset.themePreference = "explicit";
@@ -38,6 +39,7 @@
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="site">
+
 @if (ViewData["Workspace"] is true)
 {
     @RenderBody()

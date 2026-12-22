@@ -12,6 +12,7 @@ public sealed class AttachmentTextExtractor : IAttachmentTextExtractor
     {
         if (remaining <= 0) throw new AttachmentException(Limit);
         await Reader.WaitAsync(cancellationToken);
+
         try
         {
             var text = extension switch
@@ -20,9 +21,12 @@ public sealed class AttachmentTextExtractor : IAttachmentTextExtractor
                 ".docx" or ".pptx" or ".xlsx" => OfficeTextExtractor.Extract(input, extension, remaining, cancellationToken),
                 _ => await ReadTextAsync(input, remaining, cancellationToken)
             };
+
             if (text.Length > remaining) throw new AttachmentException(Limit);
+
             if (string.IsNullOrWhiteSpace(text))
                 throw new AttachmentException("No readable text found. Scans and image-only documents are unsupported.");
+
             if (text.Any(c => char.IsControl(c) && c is not ('\t' or '\n' or '\r' or '\f')))
                 throw new AttachmentException("Binary files are unsupported. Use UTF-8 text.");
             return text;

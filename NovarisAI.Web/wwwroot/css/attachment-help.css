@@ -1,0 +1,38 @@
+.attachment-help { position: relative; flex: none; }
+.attachment-help__trigger {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--nv-radius);
+  color: var(--nv-muted);
+  background: transparent;
+  cursor: pointer;
+}
+.attachment-help__trigger:hover,
+.attachment-help__trigger:focus-visible,
+.attachment-help.is-open .attachment-help__trigger {
+  color: var(--nv-primary);
+  background: var(--selected);
+}
+.attachment-help__trigger:focus-visible { outline: 2px solid var(--nv-focus); outline-offset: 2px; }
+.attachment-help__panel {
+  display: none;
+  position: fixed;
+  z-index: 20;
+  width: min(320px, calc(100vw - 32px));
+  max-height: min(320px, 60vh);
+  overflow-y: auto;
+  padding: var(--nv-space-4);
+  border: 1px solid var(--nv-control-border);
+  border-radius: var(--nv-radius);
+  color: var(--nv-text);
+  background: var(--nv-surface-raised);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--nv-text) 15%, transparent);
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+.attachment-help__panel p { margin: var(--nv-space-2) 0 0; }
+.attachment-help__panel [data-attachment-remaining] { font-weight: 600; }
+.attachment-help.is-open .attachment-help__panel { display: block; }

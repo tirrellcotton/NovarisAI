@@ -1,0 +1,21 @@
+<dialog id="delete-chat" class="chat-decision" aria-labelledby="delete-title" aria-describedby="delete-details">
+    <form method="dialog">
+        <h2 id="delete-title">Delete this chat?</h2>
+        <p id="delete-details">This permanently deletes <strong data-chat-title></strong> and its saved attachments. You can’t undo this.</p>
+        <div class="decision-actions">
+            <button value="cancel" autofocus>Cancel</button>
+            <button value="delete">Delete chat</button>
+        </div>
+    </form>
+</dialog>
+<dialog id="starter-choice" class="chat-decision" aria-labelledby="starter-title" aria-describedby="starter-details">
+    <form method="dialog">
+        <h2 id="starter-title">Use this starter?</h2>
+        <p id="starter-details">Add <strong data-starter-title></strong> before your text or replace the entire draft. You can edit it before sending.</p>
+        <div class="decision-actions">
+            <button value="cancel">Cancel</button>
+            <button value="replace">Replace draft</button>
+            <button value="insert" autofocus>Insert starter</button>
+        </div>
+    </form>
+</dialog>

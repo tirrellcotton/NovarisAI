@@ -68,6 +68,6 @@ function storeEnterToSend(enabled) {
         window.localStorage.setItem(enterToSendStorageKey, String(enabled));
     }
     catch {
-        // The preference still applies to this page when browser storage is unavailable.
+        /** The preference still applies to this page when browser storage is unavailable. */
     }
 }

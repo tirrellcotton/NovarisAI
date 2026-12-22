@@ -24,6 +24,7 @@ public static class PdfTextReader
             StandardOutputEncoding = Encoding.UTF8,
             RedirectStandardError = true
         };
+
         if (Path.GetFileNameWithoutExtension(path).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
             info.ArgumentList.Add(Assembly.GetEntryAssembly()!.Location);
         info.ArgumentList.Add("--extract-pdf");
@@ -37,6 +38,7 @@ public static class PdfTextReader
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(15));
         using var child = Process.Start(Worker()) ?? throw new InvalidDataException();
+
         try
         {
             child.BeginErrorReadLine();
@@ -67,20 +69,26 @@ public static class PdfTextReader
         {
             using var input = new MemoryStream();
             Console.OpenStandardInput().CopyTo(input);
+
             if (!input.GetBuffer().AsSpan(0, (int)input.Length).StartsWith("%PDF-"u8)) return 2;
 
             input.Position = 0;
             using var pdf = PdfDocument.Open(input);
+
             if (pdf.IsEncrypted || pdf.NumberOfPages > 200) return 2;
 
             var text = new StringBuilder();
+
             foreach (var page in pdf.GetPages())
             {
                 if (page.Letters.Count > 16_000) return TooLong;
                 var line = ContentOrderTextExtractor.GetText(page, true);
+
                 if (string.IsNullOrWhiteSpace(line)) continue;
+
                 if (text.Length > 0) text.Append('\n');
                 text.Append(line);
+
                 if (text.Length > 16_000) return TooLong;
             }
             Console.OpenStandardOutput().Write(Encoding.UTF8.GetBytes(text.ToString()));

@@ -7,6 +7,7 @@ export function initializeConversationList() {
     if (!root || !search || !today || !empty)
         return;
     root.querySelectorAll("a[data-chat-id]").forEach(createRow);
+    /** Reapplies the current search after a query or chat list change. */
     const refresh = () => filterConversations(root, search.value, empty);
     search.addEventListener("input", refresh);
     document.addEventListener("novaris:conversation", /** Keep the first prompt when adding follow-ups. */ /** Keep the first prompt when adding follow-ups. */ event => {
@@ -49,12 +50,15 @@ function createRow(link) {
     row.append(link, button);
     return row;
 }
+/** Accepts only positive decimal IDs without leading zeros for use in link selectors. */
 function validId(id) {
     return /^[1-9]\d*$/.test(id);
 }
+/** Returns the existing sidebar link or null for a chat that has yet to appear. */
 function findLink(root, id) {
     return root.querySelector(`a[data-chat-id="${id}"]`);
 }
+/** Builds a chat link using up to 80 characters of the first prompt as its title. */
 function createLink(root, { id, prompt }) {
     const url = new URL(root.dataset.chatUrl ?? "/", document.baseURI);
     url.searchParams.set("conversationId", id);
@@ -65,12 +69,13 @@ function createLink(root, { id, prompt }) {
     link.textContent = link.title;
     return link;
 }
+/** Filters chat titles and distinguishes an empty history from a search with no matches. */
 function filterConversations(root, search, empty) {
     const query = search.trim().toLocaleLowerCase();
-    root.querySelectorAll("a[data-chat-id]").forEach(link => {
+    root.querySelectorAll("a[data-chat-id]").forEach(/** Match titles regardless of case. */ /** Match titles regardless of case. */ link => {
         link.hidden = !link.title.toLocaleLowerCase().includes(query);
     });
-    root.querySelectorAll("section").forEach(group => {
+    root.querySelectorAll("section").forEach(/** Hide date groups with no visible chats. */ /** Hide date groups with no visible chats. */ group => {
         group.hidden = !group.querySelector("a:not([hidden])");
     });
     empty.hidden = !!root.querySelector("a:not([hidden])");

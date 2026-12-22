@@ -23,10 +23,13 @@ internal static class Program
                 ? File.Open(Path.Combine(Local, "NovarisAI.deployment.lock"), FileMode.OpenOrCreate, FileAccess.Read, FileShare.Read)
                 : null;
             using var lifecycle = await AcquireLifecycleAsync();
+
             if (args is ["--stop"]) return Stop();
+
             if (args is not ([] or ["--check"])) return 2;
 
             var port = Environment.GetEnvironmentVariable("NOVARIS_LAUNCHER_PORT") ?? "5118";
+
             if (!ushort.TryParse(port, out var number) || number == 0) return 2;
 
             var web = new Uri($"http://localhost:{number}/");
@@ -44,6 +47,7 @@ internal static class Program
     private static async Task<FileStream> AcquireLifecycleAsync()
     {
         var timer = Stopwatch.StartNew();
+
         while (true)
         {
             try
@@ -61,11 +65,13 @@ internal static class Program
     {
         var directory = Directory.CreateDirectory(Path.Combine(Home, "Config"));
         var path = Path.Combine(directory.FullName, "appsettings.json");
+
         if (!File.Exists(path))
             File.WriteAllText(path, """{ "Ollama": { "BaseUrl": "http://127.0.0.1:11434" } }""");
 
         using var config = JsonDocument.Parse(File.ReadAllText(path));
         var value = config.RootElement.GetProperty("Ollama").GetProperty("BaseUrl").GetString();
+
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")
             || !uri.IsLoopback || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
             throw new InvalidDataException();
@@ -76,14 +82,17 @@ internal static class Program
     private static async Task EnsureOllamaAsync(Uri endpoint)
     {
         var version = new Uri(endpoint, "api/version");
+
         if (await ReadyAsync(version, "\"version\"")) return;
 
         var exe = Path.Combine(Local, "Programs", "Ollama", "ollama.exe");
+
         if (endpoint.Port == 11434 && File.Exists(exe))
         {
             try
             {
                 using var process = Process.Start(Hidden(exe, "serve"));
+
                 if (await WaitReadyAsync(version, "\"version\"", TimeSpan.FromSeconds(15))) return;
             }
             catch (System.ComponentModel.Win32Exception)
@@ -98,6 +107,7 @@ internal static class Program
     {
         var owners = TcpListeners.Owners(web.Port);
         var occupied = owners.Count > 0;
+
         if (occupied && !IsInstalledListener(owners))
         {
             Log("The web port is already in use by another application.");
@@ -106,10 +116,12 @@ internal static class Program
 
         using var started = occupied ? null : StartWeb(web, ollama);
         var ready = false;
+
         try
         {
             ready = await WaitReadyAsync(web, "<title>Chat workspace · Novaris AI</title>", TimeSpan.FromSeconds(30))
                     && IsInstalledListener(TcpListeners.Owners(web.Port), started?.Id);
+
             if (!ready)
             {
                 Log("The installed web application failed its startup check.");
@@ -117,6 +129,7 @@ internal static class Program
             }
 
             Log(occupied ? "Reused the running application." : "Application started.");
+
             if (!check) Process.Start(new ProcessStartInfo(web.AbsoluteUri) { UseShellExecute = true })?.Dispose();
             return 0;
         }
@@ -146,6 +159,7 @@ internal static class Program
     private static async Task<bool> WaitReadyAsync(Uri url, string marker, TimeSpan timeout)
     {
         var timer = Stopwatch.StartNew();
+
         while (timer.Elapsed < timeout)
         {
             if (await ReadyAsync(url, marker)) return true;
@@ -205,6 +219,7 @@ internal static class Program
     {
         if (process.HasExited) return;
         process.Kill();
+
         if (!process.WaitForExit(5000)) throw new TimeoutException();
     }
 

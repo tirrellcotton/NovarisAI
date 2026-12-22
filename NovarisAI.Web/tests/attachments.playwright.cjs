@@ -7,6 +7,7 @@ const textFile = (name, text) => ({ name, mimeType: 'text/plain', buffer: Buffer
 
 async function pdfFile(browser, text) {
     const page = await browser.newPage();
+
     try {
         await page.setContent('<p>' + text + '</p>');
         return { name: 'notes.pdf', mimeType: 'application/pdf', buffer: await page.pdf() };
@@ -25,8 +26,10 @@ async function checkSelection(page, artifacts) {
         target.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true }));
     });
     assert.equal(await chips.count(), 2);
+
     for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 960 });
+
         for (const theme of ['light', 'dark']) {
             if (await page.locator('html').getAttribute('data-theme') !== theme)
                 await page.locator('[data-theme-toggle]').click();
@@ -41,6 +44,7 @@ async function checkSelection(page, artifacts) {
             await page.locator('.composer').screenshot({ path: path.join(artifacts, 'files-' + width + '-' + theme + '.png') });
         }
     }
+
     for (const name of ['remove.py', 'dropped.csv']) {
         await page.getByRole('button', { name: 'Remove ' + name }).press('Enter');
     }
@@ -51,6 +55,25 @@ async function checkSelection(page, artifacts) {
     await page.setViewportSize({ width: 1440, height: 960 });
 }
 
+async function checkAttachmentHelp(page) {
+    const trigger = page.getByRole('button', { name: 'File attachment limits' });
+    const panel = page.locator('[data-attachment-help-panel]');
+    await trigger.hover();
+    assert.equal(await panel.isVisible(), true);
+    await page.locator('[name=Prompt]').focus();
+    await trigger.focus();
+    assert.equal(await panel.isVisible(), true);
+    await trigger.press('Escape');
+    assert.equal(await panel.isVisible(), false);
+    await trigger.click();
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
+    assert.equal(await panel.isVisible(), true);
+    assert.match(await panel.innerText(), /5 files.*10 MiB.*25 MiB/);
+    assert.match(await panel.innerText(), /16,000 characters remaining/);
+    await trigger.press('Escape');
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+}
+
 // Submit directly through the form to verify server limits independently of picker checks.
 async function checkServerValidation(page, requests) {
     const count = requests.length;
@@ -59,12 +82,14 @@ async function checkServerValidation(page, requests) {
         ['many.md', 2, 6], ['large.txt', 10 * 1024 * 1024 + 1, 1],
         ['total.txt', 8.5 * 1024 * 1024, 3], ['no-prompt.py', 2, 1]
     ];
+
     for (const [name, size, copies] of cases) {
         const result = await page.locator('#chat-form').evaluate(async (form, [name, size, copies]) => {
             const body = new FormData(form);
             body.delete('Files');
             body.set('Prompt', name === 'no-prompt.py' ? '' : 'Check limits');
             const file = new File([new Uint8Array(size).fill(65)], name);
+
             for (let index = 0; index < copies; index++) body.append('Files', file);
             const response = await fetch(form.dataset.streamUrl, { method: 'POST', body });
             return [response.status, response.headers.has('X-Conversation-Id')];
@@ -102,6 +127,7 @@ async function checkRejected(page, browser, requests) {
     const invalid = [...invalidOfficeFixtures(), textFile('broken.pdf', 'bad data'),
         await pdfFile(browser, ''), textFile('binary.py', [0, 1, 2]), textFile('binary.txt', [255]),
         textFile('long.txt', 'x'.repeat(16001))];
+
     for (const file of invalid) {
         await input.setInputFiles([textFile('valid.py', 'abc'), file]);
         await page.locator('[name=Prompt]').fill('Keep this draft');
@@ -132,12 +158,20 @@ async function checkDocuments(page, browser, requests, send) {
     assert.deepEqual(sources.map(x => x.name), files.map(x => x.name));
     assert.equal(sources[0].text, 'print("Hello Python")');
     assert.ok(sources[1].text.includes('PDF subject'));
+
     for (const file of office) {
         const source = sources.find(x => x.name === file.name);
+
         for (const word of file.expected) assert.ok(source.text.includes(word), file.name);
     }
     assert.equal(await page.locator('[data-attachment-list] li').count(), 0);
+    const remaining = page.locator('[data-attachment-remaining]');
+    assert.match(await remaining.innerText(), /characters remaining in this chat/);
+    const expectedRemaining = 16000 - sources.reduce((sum, source) => sum + source.text.length, 0);
+    assert.equal(Number(await remaining.getAttribute('data-attachment-remaining')), expectedRemaining);
+    assert.equal((await remaining.innerText()).replaceAll(',', ''), `${expectedRemaining} characters remaining in this chat.`);
     await page.reload();
+    assert.equal((await remaining.innerText()).replaceAll(',', ''), `${expectedRemaining} characters remaining in this chat.`);
     assert.deepEqual(await page.locator('.message-files li').allTextContents(), files.map(x => x.name));
     assert.equal(await page.locator('.recent-list a').first().innerText(), 'Review these sources');
     await send(page, 'Follow up');
@@ -158,6 +192,7 @@ async function checkRetry(page, requests) {
 
 function countFiles(database) {
     const db = new DatabaseSync(database, { readOnly: true });
+
     try {
         return db.prepare('SELECT count(*) AS n FROM MessageAttachments').get().n;
     } finally {
@@ -169,6 +204,7 @@ module.exports = async function checkAttachments(browser, url, requests, send, d
     const page = await browser.newPage({ reducedMotion: 'reduce' });
     page.setDefaultTimeout(20000);
     await page.goto(url);
+    await checkAttachmentHelp(page);
     await checkSelection(page, artifacts);
     await checkServerValidation(page, requests);
     await checkRejected(page, browser, requests);
@@ -177,6 +213,7 @@ module.exports = async function checkAttachments(browser, url, requests, send, d
     await checkRetry(page, requests);
     assert.equal(countFiles(database), 6);
     await page.locator('[data-chat-clear]').click();
+    await page.locator('#delete-chat [value=delete]').click();
     await page.waitForURL(location => !location.searchParams.has('conversationId'));
     assert.equal(countFiles(database), 0);
     await page.close();

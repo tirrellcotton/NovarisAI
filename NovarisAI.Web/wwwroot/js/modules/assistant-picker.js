@@ -7,27 +7,32 @@ export function initializeAssistantPicker() {
         return;
     new AssistantPicker(dialog, trigger, select).initialize();
 }
+/** Restore distinct, available assistant IDs or return an empty list if storage is unreadable. */
 function readModes(key, allowed) {
     try {
         const values = JSON.parse(localStorage.getItem(key) ?? "[]");
         if (!Array.isArray(values))
             return [];
-        return [...new Set(values.filter(value => allowed.has(value)))];
+        return [...new Set(values.filter(
+            /** Ignore assistants removed from the catalog. */
+            value => allowed.has(value)))];
     }
     catch {
         return [];
     }
 }
+/** Persist assistant IDs in display order when browser storage is available. */
 function saveModes(key, modes) {
     try {
         localStorage.setItem(key, JSON.stringify(modes));
     }
     catch {
-        // Keep selections available for this page when storage is blocked.
+        /** Keep selections available on this page when storage is blocked. */
     }
 }
 const favoritesKey = "novaris-favorites";
 const recentKey = "novaris-recent";
+/** Filters assistants in a modal, updates the native form field and remembers favorites and recent choices locally. */
 class AssistantPicker {
     dialog;
     trigger;
@@ -40,6 +45,7 @@ class AssistantPicker {
     filters;
     favorites;
     recent;
+    /** Collect the picker controls and restore saved choices against the current catalog. */
     constructor(dialog, trigger, select) {
         this.dialog = dialog;
         this.trigger = trigger;
@@ -49,23 +55,35 @@ class AssistantPicker {
         this.results = dialog.querySelector(".picker-results");
         this.rows = [...dialog.querySelectorAll("[data-mode]")];
         this.filters = [...dialog.querySelectorAll("[data-category]")];
-        const allowed = new Set(this.rows.map(row => row.dataset.mode));
+        const allowed = new Set(this.rows.map(
+        /** Use the submitted mode ID to identify each available assistant. */
+        row => row.dataset.mode));
         this.favorites = new Set(readModes(favoritesKey, allowed));
         this.recent = readModes(recentKey, allowed).slice(0, 5);
     }
-    /** Keep focus and Escape within the modal, including when Split View is open. */
+    /** Connect modal controls and replace the native selector with the picker trigger. */
     initialize() {
-        this.dialog.addEventListener("keydown", event => event.stopPropagation());
-        this.dialog.querySelector("[data-close]").addEventListener("click", () => this.dialog.close());
-        this.trigger.addEventListener("click", () => {
+        this.dialog.addEventListener("keydown",
+        /** Keep modal keystrokes from triggering workspace shortcuts. */
+        event => event.stopPropagation());
+        this.dialog.querySelector("[data-close]").addEventListener("click",
+        /** Dismiss the picker without changing the selection. */
+        () => this.dialog.close());
+        this.trigger.addEventListener("click",
+        /** Reset the search and category each time the picker opens. */
+        () => {
             this.filter("All");
             this.dialog.showModal();
         });
-        this.search.addEventListener("input", () => this.filter("All", this.search.value));
+        this.search.addEventListener("input",
+        /** Search across all categories as the user types. */
+        () => this.filter("All", this.search.value));
         this.bindFilters();
         for (const row of this.rows)
             this.bindRow(row);
-        this.select.addEventListener("change", () => this.recordSelection());
+        this.select.addEventListener("change",
+        /** Remember changes from both the picker and external controls. */
+        () => this.recordSelection());
         this.syncLabel();
         this.select.hidden = true;
         this.trigger.hidden = false;
@@ -75,18 +93,27 @@ class AssistantPicker {
         for (const button of this.filters) {
             const category = button.dataset.category;
             this.categorySelect.add(new Option(category === "All" ? "All assistants" : category, category));
-            button.addEventListener("click", () => this.filter(category));
+            button.addEventListener("click",
+            /** Show the category chosen on desktop. */
+            () => this.filter(category));
         }
-        this.categorySelect.addEventListener("change", () => this.filter(this.categorySelect.value));
+        this.categorySelect.addEventListener("change",
+        /** Apply the mobile dropdown selection. */
+        () => this.filter(this.categorySelect.value));
     }
+    /** Connect the selection and favorite buttons for one assistant. */
     bindRow(row) {
         const id = row.dataset.mode;
-        row.querySelector("[data-choose]").addEventListener("click", () => {
+        row.querySelector("[data-choose]").addEventListener("click",
+        /** Notify listeners on the submitted field before closing the dialog. */
+        () => {
             this.select.value = id;
             this.select.dispatchEvent(new Event("change"));
             this.dialog.close();
         });
-        row.querySelector("[data-favorite]").addEventListener("click", () => {
+        row.querySelector("[data-favorite]").addEventListener("click",
+        /** Restore focus to search if removing a favorite hides this row. */
+        () => {
             if (!this.favorites.delete(id))
                 this.favorites.add(id);
             saveModes(favoritesKey, [...this.favorites]);
@@ -95,12 +122,16 @@ class AssistantPicker {
                 this.search.focus();
         });
     }
+    /** Keep the five most recent distinct assistants, newest first. */
     recordSelection() {
         const id = this.select.value;
-        this.recent = [id, ...this.recent.filter(value => value !== id)].slice(0, 5);
+        this.recent = [id, ...this.recent.filter(
+            /** Drop the previous occurrence of the newly selected assistant. */
+            value => value !== id)].slice(0, 5);
         saveModes(recentKey, this.recent);
         this.syncLabel();
     }
+    /** Reflect the selected assistant in the trigger label and prompt placeholder. */
     syncLabel() {
         const option = this.select.selectedOptions[0];
         this.trigger.querySelector("[data-mode-label]").textContent = option.dataset.name ?? option.text;
@@ -109,19 +140,26 @@ class AssistantPicker {
             return;
         prompt.placeholder = option.value === "General" ? "Message Novaris AI…" : option.dataset.suggestion ?? "";
     }
+    /** Apply the category and search query and return to the top of the results. */
     filter(category, query = "") {
         this.category = category;
         this.categorySelect.value = category;
         this.search.value = query;
-        // DOM order also determines keyboard navigation through recent selections.
+        /** DOM order also determines keyboard navigation through recent selections. */
         const rows = category === "Recent" ? this.recentRows() : this.rows;
         this.results.append(...rows);
         this.render();
         this.results.scrollTop = 0;
     }
+    /** Return assistant rows in order of most recent use. */
     recentRows() {
-        return this.recent.map(id => this.rows.find(row => row.dataset.mode === id));
+        return this.recent.map(
+        /** Reuse the original row so its button handlers stay attached. */
+        id => this.rows.find(
+        /** Match the saved ID to the current catalog entry. */
+        row => row.dataset.mode === id));
     }
+    /** Test category membership or search all assistants by group and visible text. */
     matches(row, query) {
         const id = row.dataset.mode;
         if (this.category === "Favorites")
@@ -133,6 +171,7 @@ class AssistantPicker {
         const text = [row.dataset.group, row.textContent].join(" ").toLowerCase();
         return text.includes(query);
     }
+    /** Refresh visible rows, button states, result counts and the empty message. */
     render() {
         const query = this.search.value.trim().toLowerCase();
         let count = 0;
@@ -151,6 +190,7 @@ class AssistantPicker {
         empty.hidden = count > 0;
         empty.textContent = this.emptyMessage();
     }
+    /** Mark the active category and refresh the favorite and recent counts. */
     updateFilters() {
         for (const button of this.filters) {
             const category = button.dataset.category;
@@ -162,6 +202,7 @@ class AssistantPicker {
                 count.textContent = String(this.recent.length);
         }
     }
+    /** Explain how to populate the current category or refine an empty search. */
     emptyMessage() {
         if (this.category === "Favorites")
             return "Select the star beside an assistant to save it here.";

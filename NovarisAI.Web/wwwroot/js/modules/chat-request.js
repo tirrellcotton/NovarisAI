@@ -1,3 +1,4 @@
+import { confirmDeletion } from "./chat-decisions.js";
 import { hasPrompt, initializePromptKeyboard } from "./prompt-keyboard.js";
 import { initializeHistoryScroll } from "./history-scroll.js";
 import { initializeAttachments, showMessageFiles } from "./attachments.js";
@@ -23,9 +24,10 @@ function findChatElements() {
     }
     const clearHistoryForm = document.querySelector("[data-chat-clear-form]");
     const clearHistoryButton = clearHistoryForm?.querySelector("[data-chat-clear]");
+    const retryButton = form.querySelector("[data-chat-retry]");
     const requestError = form.querySelector("[data-chat-request-error]");
     return {
-        form, ...controls, responsePanel, history, requestError,
+        form, ...controls, responsePanel, history, requestError, retryButton,
         clearHistoryForm, clearHistoryButton
     };
 }
@@ -48,18 +50,26 @@ class ChatRequestController {
     activeRequest;
     attachments;
     uploadingMessage;
+    retrySubmission;
+    stopRequested = false;
+    responseAcknowledged = false;
+    validationRejected = false;
     followLatestMessage;
     /** Creates a controller and initializes history scrolling for its chat elements. */
     constructor(elements, highlightCodeBlocks) {
         this.elements = elements;
         this.highlightCodeBlocks = highlightCodeBlocks;
         this.followLatestMessage = initializeHistoryScroll(elements.history);
-        this.attachments = initializeAttachments(elements.form, message => this.showError(message));
+        this.attachments = initializeAttachments(elements.form,
+        /** Displays attachment validation errors alongside other request errors. */
+        message => this.showError(message));
     }
     /** Connects keyboard shortcuts and chat request lifecycle event handlers. */
     initialize() {
         const { form, prompt, submitButton, stopButton, clearHistoryForm } = this.elements;
         initializePromptKeyboard(form, prompt, submitButton);
+        this.elements.retryButton?.addEventListener("click", /** Retries the last unanswered message. */ () => this.retry());
+        this.updateRetryButton();
         stopButton.addEventListener("click", /** Stops the active stream. */ () => this.stopRequest());
         clearHistoryForm?.addEventListener("submit", /** Clears the selected conversation. */ /** Clears the selected conversation. */ event => this.clearHistory(event));
         form.addEventListener("submit", /** Submits the prompt. */ /** Submits the prompt. */ event => this.submit(event));
@@ -67,8 +77,12 @@ class ChatRequestController {
     }
     /** Aborts the active request and disables repeated stop actions. */
     stopRequest() {
-        this.activeRequest?.abort();
+        this.stopRequested = true;
+        if (this.responseAcknowledged) {
+            this.activeRequest?.abort();
+        }
         this.elements.stopButton.disabled = true;
+        this.elements.requestStatus.textContent = "Stopping request.";
     }
     /** Restores idle form controls and clears the active request reference. */
     resetRequestState() {
@@ -79,6 +93,7 @@ class ChatRequestController {
         submitButton.classList.remove("chat__submit--loading");
         submitStatus.hidden = true;
         stopButton.hidden = true;
+        this.updateRetryButton();
         if (clearHistoryButton) {
             clearHistoryButton.disabled = false;
         }
@@ -140,7 +155,7 @@ class ChatRequestController {
             this.applyRenderedMarkdown(messageContent, await response.text());
         }
         catch {
-            // Keep the plain text when rendering fails or the request is stopped.
+            /** Keep the plain text when rendering fails or the request is stopped. */
         }
     }
     /** Builds a Markdown rendering request with the form's verification token. */
@@ -180,6 +195,9 @@ class ChatRequestController {
         this.clearError();
         const controller = new AbortController();
         this.activeRequest = controller;
+        this.stopRequested = false;
+        this.responseAcknowledged = false;
+        this.validationRejected = false;
         this.showRequestPending();
         return controller;
     }
@@ -191,34 +209,49 @@ class ChatRequestController {
         stopButton.disabled = false;
         form.setAttribute("aria-busy", "true");
         submitButton.disabled = true;
+        this.updateRetryButton();
         if (clearHistoryButton) {
             clearHistoryButton.disabled = true;
         }
         submitButton.classList.add("chat__submit--loading");
         submitStatus.hidden = false;
     }
+    /** Clears the saved prompt ID so an empty submission cannot retry it. */
     clearPendingMessage() {
         const pending = this.elements.form.querySelector("[data-pending-message]");
         if (pending)
             pending.value = "";
     }
-    /** Reuse the saved user message when the composer is empty. */
-    prepareMessages() {
+    /** Creates optimistic message elements for a new prompt or a saved retry. */
+    prepareMessages(isRetry) {
         const { form, responsePanel, prompt } = this.elements;
         responsePanel.hidden = false;
-        const promptContent = prompt.value;
-        const requestBody = new FormData(form);
-        if (promptContent.trim()) {
+        const previous = isRetry ? this.retrySubmission : undefined;
+        const requestBody = previous?.requestBody ?? new FormData(form);
+        const promptContent = previous?.promptContent ?? (isRetry ? "" : prompt.value);
+        let userMessage = previous?.userMessage;
+        if (isRetry) {
+            previous?.responseContent.parentElement?.remove();
+            if (!previous) {
+                requestBody.delete("Prompt");
+                requestBody.delete("Files");
+            }
+        }
+        else {
             requestBody.delete("PendingMessageId");
             const userMessageContent = this.appendMessage("user", promptContent);
+            userMessage = userMessageContent.parentElement ?? undefined;
             this.prepareUpload(userMessageContent);
             void this.renderMarkdown(userMessageContent, promptContent);
         }
         const responseContent = this.appendMessage("assistant", "");
         this.followLatestMessage();
-        prompt.value = "";
-        return { promptContent, responseContent, requestBody };
+        if (!isRetry || prompt.value === promptContent) {
+            prompt.value = "";
+        }
+        return { promptContent, userMessage, responseContent, requestBody };
     }
+    /** Shows the selected filenames and locks the composer while the upload is pending. */
     prepareUpload(content) {
         const names = this.attachments?.names();
         if (!names?.length || !content.parentElement)
@@ -229,15 +262,24 @@ class ChatRequestController {
         this.elements.prompt.readOnly = true;
     }
     /** Acknowledge only persisted messages so a retry references the saved files once. */
-    acceptMessage(response) {
+    acceptMessage(response, requestBody, id) {
         const pending = this.elements.form.querySelector("[data-pending-message]");
+        const messageId = response.headers.get("X-Pending-Message-Id");
+        if (!messageId)
+            return;
         if (pending)
-            pending.value = response.headers.get("X-Pending-Message-Id") ?? "";
+            pending.value = messageId;
+        this.attachments?.setRemaining(response.headers.get("X-Attachment-Remaining"));
+        requestBody.set("ConversationId", id);
+        requestBody.set("PendingMessageId", messageId);
+        requestBody.delete("Prompt");
+        requestBody.delete("Files");
         if (!this.uploadingMessage)
             return;
         this.attachments?.clear();
         this.endUpload();
     }
+    /** Releases the pending message reference and restores editing after an upload. */
     endUpload() {
         this.uploadingMessage = undefined;
         this.attachments?.setBusy(false);
@@ -248,6 +290,7 @@ class ChatRequestController {
         const response = await this.fetchChatResponse(requestBody, controller.signal);
         await readChatResponse(response, responseContent, /** Hides the waiting indicator. */ () => this.markResponseStarted(), controller.signal);
         this.clearPendingMessage();
+        this.retrySubmission = undefined;
         await this.finishResponse(responseContent, controller.signal);
     }
     /** Posts the chat form and validates the server's response. */
@@ -258,20 +301,27 @@ class ChatRequestController {
             body: requestBody,
             signal,
             headers: {
-                Accept: "text/plain"
+                Accept: "application/x-ndjson"
             }
         });
+        this.responseAcknowledged = true;
         const id = response.headers.get("X-Conversation-Id");
         this.updateConversationLocation(id);
         if (id) {
-            this.acceptMessage(response);
+            const prompt = requestBody.get("Prompt");
+            this.acceptMessage(response, requestBody, id);
             document.dispatchEvent(new CustomEvent("novaris:conversation", {
-                detail: { id, prompt: requestBody.get("Prompt") }
+                detail: { id, prompt }
             }));
         }
         if (!response.ok) {
+            this.validationRejected = response.status === 400 && !id && requestBody.has("Prompt");
             const message = await response.text();
             throw new Error(message || "Unable to complete the request.");
+        }
+        if (this.stopRequested) {
+            this.activeRequest?.abort();
+            signal.throwIfAborted();
         }
         return response;
     }
@@ -281,31 +331,43 @@ class ChatRequestController {
         this.activeRequest = undefined;
         await this.renderMarkdown(responseContent, responseContent.textContent ?? "", signal);
     }
-    /** Removes empty responses and handles cancellation or displays the request error. */
-    handleRequestError(error, responseContent, promptContent, controller) {
+    /** Records an unanswered submission and keeps any partial text visible until Retry. */
+    handleRequestError(error, submission) {
+        const { responseContent } = submission;
         if (responseContent.textContent?.trim().length === 0) {
             responseContent.parentElement?.remove();
         }
-        if (this.uploadingMessage) {
-            this.uploadingMessage.remove();
-            this.endUpload();
-            this.elements.prompt.value = promptContent;
+        if (this.validationRejected) {
+            submission.userMessage?.remove();
             this.elements.responsePanel.hidden = this.elements.history.childElementCount === 0;
+            if (!this.elements.prompt.value) {
+                this.elements.prompt.value = submission.promptContent;
+            }
         }
-        if (controller.signal.aborted) {
-            this.restoreStoppedPrompt(promptContent);
+        else if (this.uploadingMessage) {
+            this.attachments?.clear();
+        }
+        this.endUpload();
+        this.retrySubmission = this.validationRejected ? undefined : submission;
+        if (this.stopRequested) {
+            this.elements.requestStatus.textContent = "Request stopped.";
             return;
         }
         this.showError(error instanceof Error ? error.message : "Unable to complete the request.");
     }
-    /** Announces cancellation and restores the submitted prompt if the input is empty. */
-    restoreStoppedPrompt(promptContent) {
-        const { requestStatus, prompt } = this.elements;
-        requestStatus.textContent = "Request stopped.";
-        if (prompt.value.length === 0) {
-            prompt.value = promptContent;
+    /** Displays Retry when an unanswered message can be submitted again. */
+    updateRetryButton() {
+        const { retryButton, form, submitButton } = this.elements;
+        if (retryButton) {
+            retryButton.hidden = submitButton.disabled || !(this.retrySubmission || form.querySelector("[data-pending-message]")?.value);
         }
-        prompt.focus();
+    }
+    /** Retries a saved message without consuming a separate draft or its attachments. */
+    async retry() {
+        if (this.elements.submitButton.disabled || this.elements.retryButton?.hidden) {
+            return;
+        }
+        await this.executeSubmission(true);
     }
     /** Coordinates history deletion with busy controls, error reporting, and cleanup. */
     async clearHistory(event) {
@@ -318,6 +380,8 @@ class ChatRequestController {
         if (target !== undefined && target !== event.submitter?.closest(".history-row")?.querySelector("a")?.dataset.chatId)
             return;
         const id = target ?? this.elements.conversationId.value;
+        if (!await confirmDeletion(id) || submitButton.disabled)
+            return;
         submitButton.disabled = true;
         clearHistoryButton.disabled = true;
         clearHistoryForm.setAttribute("aria-busy", "true");
@@ -349,11 +413,14 @@ class ChatRequestController {
     resetConversation() {
         const { history, responsePanel, requestStatus, prompt } = this.elements;
         this.clearPendingMessage();
+        this.retrySubmission = undefined;
+        prompt.value = "";
         this.attachments?.clear();
+        this.attachments?.setRemaining("16000");
         history.replaceChildren();
         responsePanel.hidden = true;
         this.updateConversationLocation("");
-        requestStatus.textContent = "Conversation history cleared.";
+        requestStatus.textContent = "Chat deleted.";
         prompt.focus();
     }
     /** Intercepts form submission and starts a request when the form is ready. */
@@ -362,9 +429,12 @@ class ChatRequestController {
         if (!this.canSubmit()) {
             return;
         }
-        await this.executeSubmission();
+        const prompt = this.elements.prompt.value;
+        const isRetry = !prompt.trim() || (this.retrySubmission?.promptContent === prompt &&
+            !this.attachments?.names().length);
+        await this.executeSubmission(isRetry);
     }
-    /** Checks for a new or pending prompt and a ready form. */
+    /** Checks for a new prompt and a ready form. */
     canSubmit() {
         const { form, submitButton, prompt } = this.elements;
         if (!prompt.value.trim() && this.attachments?.names().length) {
@@ -372,20 +442,25 @@ class ChatRequestController {
             prompt.focus();
             return false;
         }
-        return hasPrompt(form, prompt) && form.checkValidity() && !submitButton.disabled;
+        return (hasPrompt(form, prompt) || Boolean(this.retrySubmission)) &&
+            form.checkValidity() && !submitButton.disabled;
     }
     /** Runs a prepared chat submission and restores controls after success or failure. */
-    async executeSubmission() {
+    async executeSubmission(isRetry) {
         const controller = this.beginRequest();
-        const { promptContent, responseContent, requestBody } = this.prepareMessages();
+        const submission = this.prepareMessages(isRetry);
+        const { responseContent, requestBody } = submission;
         try {
             await this.sendRequest(requestBody, responseContent, controller);
         }
         catch (error) {
-            this.handleRequestError(error, responseContent, promptContent, controller);
+            this.handleRequestError(error, submission);
         }
         finally {
             this.resetRequestState();
+            if (this.stopRequested && this.retrySubmission) {
+                this.elements.retryButton?.focus();
+            }
         }
     }
 }
@@ -396,22 +471,51 @@ async function readChatResponse(response, content, onContent, signal) {
         throw new Error("The browser could not read the streamed response.");
     }
     const decoder = new TextDecoder();
+    const append = createStreamAppender(response, content, onContent);
     try {
         while (true) {
             const { done, value } = await reader.read();
             signal.throwIfAborted();
             if (done) {
-                content.textContent += decoder.decode();
+                append(decoder.decode(), true);
                 return;
             }
-            const chunk = decoder.decode(value, { stream: true });
-            content.textContent += chunk;
-            if (chunk.length > 0) {
-                onContent();
-            }
+            append(decoder.decode(value, { stream: true }));
         }
     }
     finally {
         reader.releaseLock();
     }
+}
+/** Appends plain text or decodes complete records from a negotiated response stream. */
+function createStreamAppender(response, content, onContent) {
+    const framed = response.headers.get("Content-Type")?.startsWith("application/x-ndjson");
+    let buffer = "";
+    /** Updates the transcript when the server produces assistant text. */
+    function appendText(text) {
+        if (!text)
+            return;
+        content.textContent += text;
+        onContent();
+    }
+    /** Retains incomplete records until the next network chunk. */
+    function append(chunk, final = false) {
+        if (!framed) {
+            appendText(chunk);
+            return;
+        }
+        const records = (buffer + chunk).split("\n");
+        buffer = records.pop() ?? "";
+        for (const record of records) {
+            const frame = JSON.parse(record);
+            if (frame.error !== undefined) {
+                throw new Error(frame.error);
+            }
+            appendText(frame.text ?? "");
+        }
+        if (final && buffer.length > 0) {
+            throw new Error("The response ended unexpectedly.");
+        }
+    }
+    return append;
 }

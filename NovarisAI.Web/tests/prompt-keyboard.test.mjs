@@ -4,6 +4,7 @@ import { initializePromptKeyboard } from "../wwwroot/js/modules/prompt-keyboard.
 
 function setup(savedPreference, storageUnavailable = false) {
     const values = new Map();
+
     if (savedPreference !== undefined) {
         values.set("novaris-enter-to-send", savedPreference);
     }
@@ -66,6 +67,7 @@ test("Enter sends through the existing form submission by default", () => {
 
 test("Shift+Enter and ordinary typing retain native textarea behavior", () => {
     const ui = setup();
+
     for (const overrides of [{ shiftKey: true }, { key: "a" }, { altKey: true }, { metaKey: true }]) {
         assert.equal(ui.press(overrides).prevented, false);
     }
@@ -90,6 +92,7 @@ test("disabled Enter-to-send uses Ctrl+Enter and persists across initialization"
 
 test("Enter never sends while composing text, including the IME compatibility key", () => {
     const ui = setup();
+
     for (const overrides of [{ isComposing: true }, { isComposing: true, ctrlKey: true }, { keyCode: 229 }]) {
         assert.equal(ui.press(overrides).prevented, false);
     }
@@ -98,6 +101,7 @@ test("Enter never sends while composing text, including the IME compatibility ke
 
 test("blank prompts, held Enter, and busy forms cannot submit", () => {
     const ui = setup();
+
     for (const value of ["", "  ", "\t\n"]) {
         ui.prompt.value = value;
         assert.equal(ui.press().prevented, true);

@@ -16,7 +16,9 @@ The app uses the Novaris Software Style, with the circular network logo, Aureliu
 
 ## Hybrid workspace
 
-Chat opens with a searchable sidebar of saved conversations, grouped by date. The first 80 characters of the first user prompt form the searchable title. Use **New chat** to start a separate conversation. Hover over a saved chat or focus it with the keyboard to reveal its **Delete chat** button on the right. On touchscreens the button stays visible. Selecting **Delete chat** permanently deletes that chat without asking for confirmation. Deleting another chat keeps your current conversation and draft open. The header trash button clears the current conversation.
+Chat opens with a searchable sidebar of saved conversations, grouped by date. The first 80 characters of the first user prompt form the searchable title. Use **New chat** to start a separate conversation. Hover over a saved chat or focus it with the keyboard to reveal its **Delete chat** button on the right. On touchscreens the button stays visible. The header trash button targets the current chat. Both controls show the chat title and ask for confirmation before permanently deleting it and its saved attachments. Press **Escape** or choose **Cancel** to keep the chat.
+
+When session storage is available, the current browser tab remembers unsent text separately for each saved chat and for **New chat**. Sending the prompt or deleting its chat clears that draft. Selected files are never stored in browser drafts. Reselect them after navigating away.
 
 Hover over a layout button or press **Tab** to focus it and see a tooltip. Press **Escape** to dismiss the tooltip.
 
@@ -24,9 +26,9 @@ Hover over a layout button or press **Tab** to focus it and see a tooltip. Press
 
 New chats start in **General** with **Gemma 4 E2B**. Open the assistant picker in the composer to search 39 modes or browse seven categories. Star assistants to save them as favorites. The browser remembers favorites and your five most recent selections in local storage.
 
-If a saved chat ends with an unanswered prompt, reopen it and leave the composer empty. Click **Send** or press **Enter** with **Enter to send** enabled to retry without duplicating the prompt. Typing a new prompt sends it instead.
+After stopping a response or encountering a model error, select **Retry** to reuse the saved prompt and its attachments. This also works when you reopen an unanswered chat. With the composer empty, **Send** or **Enter** with **Enter to send** enabled does the same thing. You can type a different prompt and send it instead.
 
-The welcome screen offers six starters. Select **Summarize a document**, **Analyze data**, **Improve writing**, **Plan a project**, **Explain a concept**, or **Review code** to activate the matching assistant and its assigned model. Each click replaces your draft with an editable prompt. Nothing is sent until you submit it.
+The welcome screen offers six starters. Select **Summarize a document**, **Analyze data**, **Improve writing**, **Plan a project**, **Explain a concept**, or **Review code** to activate the matching assistant and its assigned model. If the composer contains text, choose **Insert starter** to put the suggestion above your text, **Replace draft** to start over, or **Cancel** to keep your draft and current assistant. Nothing is sent until you submit it.
 
 ![Chat in Aurelius Light with six starter prompts and the General assistant](Documentation/screenshots/chat-general.png)
 
@@ -34,7 +36,7 @@ The welcome screen offers six starters. Select **Summarize a document**, **Analy
 
 Split View follows the latest completed reply. Select **Open in workspace** on a particular reply to keep it in view during follow-up questions.
 
-Here, the model comparison stays open on the right while the conversation continues on the left. On screens up to 900 px wide, use the header to switch between the conversation and the response.
+Here, the model comparison stays open on the right while the conversation continues on the left. On screens up to 900 px wide, switch between **Chat** and **Response** in the header. Expand the response from its toolbar for more reading space.
 
 ![Split View in Orbital Dark with a pinned comparison chart](Documentation/screenshots/split-code-review.png)
 
@@ -92,6 +94,8 @@ The assistant determines the model shown in the header. See the [assistant promp
 You can paste text or attach files in any assistant mode. For **Document Comparison**, give each version a distinct filename. Live web search and audio transcription are unavailable.
 
 ## Attach files
+
+Hover over, focus or tap the question mark beside the paperclip to see supported file types, upload limits and the remaining extracted-text allowance. The allowance updates after the server saves the files.
 
 Use the paperclip or drop files onto the composer. Review the names and sizes, remove any files you don't want to send, then type a question and send it. For example, attach `report.py` and `input.csv` and ask which columns the script requires.
 

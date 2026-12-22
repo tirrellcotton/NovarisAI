@@ -48,7 +48,7 @@ class HistoryScrollController {
     updateFollowing = () => {
         const container = getScrollContainer(this.history);
         const nearBottom = isNearBottom(container);
-        // Content can grow before a programmatic scroll event arrives. Pause only when scrolling upward.
+        /** Content can grow before a programmatic scroll event arrives. Pause only when scrolling upward. */
         if (nearBottom || container.scrollTop < this.previousScrollTop) {
             this.followingLatest = nearBottom;
         }

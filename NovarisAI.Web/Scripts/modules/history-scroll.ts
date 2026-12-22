@@ -43,6 +43,7 @@ class HistoryScrollController {
     /** Scrolls to the newest content if following remains enabled when the frame runs. */
     private readonly scrollToLatest = (): void => {
         this.framePending = false;
+
         if (!this.followingLatest) {
             return;
         }
@@ -56,7 +57,8 @@ class HistoryScrollController {
     private readonly updateFollowing = (): void => {
         const container = getScrollContainer(this.history);
         const nearBottom = isNearBottom(container);
-        // Content can grow before a programmatic scroll event arrives. Pause only when scrolling upward.
+
+        /** Content can grow before a programmatic scroll event arrives. Pause only when scrolling upward. */
         if (nearBottom || container.scrollTop < this.previousScrollTop) {
             this.followingLatest = nearBottom;
         }
