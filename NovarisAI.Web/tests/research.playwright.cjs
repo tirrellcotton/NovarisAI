@@ -37,6 +37,25 @@ async function checkSelector(page, artifacts, theme) {
     assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
 }
 
+async function checkProviderNotice(page) {
+    const route = '**/Home/DiscoverMcp';
+    const control = page.getByRole('button', { name: 'Test connection to Exa Web Search' });
+    const alert = page.locator('[data-mcp-error]');
+    await page.route(route, request => request.fulfill({
+        status: 400, json: { message: 'Rate limit reached (HTTP 429). Try again later or choose another provider.' }
+    }), { times: 1 });
+    await control.click();
+    await alert.waitFor({ state: 'visible' });
+    assert.match(await alert.innerText(), /Exa Web Search.*429.*Try again later/);
+    await page.route(route, request => request.fulfill({
+        status: 502, contentType: 'text/plain', body: 'private upstream diagnostics'
+    }), { times: 1 });
+    await control.click();
+    await alert.waitFor({ state: 'visible' });
+    assert.match(await alert.innerText(), /Exa Web Search.*Could not complete/);
+    assert.doesNotMatch(await alert.innerText(), /private upstream diagnostics/);
+}
+
 async function checkCustomServer(page) {
     await page.click('[data-mcp-add]');
     await page.fill('[name=Name]', 'Example docs');
@@ -45,6 +64,7 @@ async function checkCustomServer(page) {
     await page.click('[data-mcp-submit]');
     assert.equal((await rejected).status(), 400);
     await page.locator('[data-mcp-error]').waitFor({ state: 'visible' });
+    assert.match(await page.locator('[data-mcp-error]').innerText(), /Example docs.*public HTTPS/);
     await page.route('**/Home/DiscoverMcp', route => route.fulfill({
         json: [{ name: 'search', description: 'Documentation search' }]
     }));
@@ -71,6 +91,7 @@ module.exports = async function verifyResearch(browser, url, send, artifacts) {
         await page.route('https://**', route => route.abort());
         await page.goto(url);
         await checkSelector(page, artifacts, theme);
+        await checkProviderNotice(page);
         await checkCustomServer(page);
         await page.close();
     }
@@ -87,6 +108,7 @@ module.exports = async function verifyResearch(browser, url, send, artifacts) {
     await page.click('[data-research-choice="Online"]');
     await send(page, 'Check the latest documentation');
     await page.reload();
-    assert.match(await page.locator('.chat__message--assistant').last().innerText(), /Local answer/);
+    assert.match(await page.locator('.chat__message--assistant').last().innerText(),
+        /Local answer.*Exa Web Search.*No matching server is enabled/);
     await page.close();
 };

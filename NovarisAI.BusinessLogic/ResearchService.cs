@@ -10,8 +10,6 @@ public sealed class ResearchService(IMcpClient client)
 {
     private sealed record Settings(string Mode, ResearchServer[] Servers);
     private static readonly ResearchResult Local = new("", "");
-    private static readonly ResearchResult Unavailable = new("",
-        "\n\n> **Local answer** · No verified MCP results were available. Check your connection and enabled tools.");
     private const RegexOptions MatchOptions = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
     public async Task<IReadOnlyList<McpTool>> DiscoverAsync(string url, CancellationToken cancellationToken)
@@ -19,7 +17,12 @@ public sealed class ResearchService(IMcpClient client)
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(12));
         var tools = await client.ListAsync(url, timeout.Token);
-        return tools.Where(tool => Supports(url, tool)).DistinctBy(tool => tool.Name).Take(64).ToArray();
+        var supported = tools.Where(tool => Supports(url, tool)).DistinctBy(tool => tool.Name).Take(64).ToArray();
+
+        if (url == Weather && supported.Length != 2)
+            return [];
+
+        return supported;
     }
 
     public async Task<ResearchResult> LookupAsync(string? settings, string question, CancellationToken cancellationToken)
@@ -40,7 +43,8 @@ public sealed class ResearchService(IMcpClient client)
         var target = SelectServer(options.Servers, preferred ?? Exa);
 
         if (target is null)
-            return Unavailable;
+            return ResearchFailure.LocalAnswer(Servers.Single(server => server.Url == (preferred ?? Exa)),
+                "No matching server is enabled. Enable one in MCP servers.");
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
@@ -48,12 +52,16 @@ public sealed class ResearchService(IMcpClient client)
         try
         {
             var text = await FetchAsync(target, question, timeout.Token);
-            return string.IsNullOrWhiteSpace(text) ? Unavailable : WithSources(target, text);
+            cancellationToken.ThrowIfCancellationRequested();
+            return string.IsNullOrWhiteSpace(text)
+                ? ResearchFailure.LocalAnswer(target, target.Url == Weather
+                    ? "No forecast was returned. Include a city and region in your question."
+                    : "No results were returned. Try different search terms.")
+                : WithSources(target, text);
         }
-        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
-            // Provider failures should never discard a user's question or expose remote error bodies.
-            return Unavailable;
+            return ResearchFailure.LocalAnswer(target, ResearchFailure.Describe(error));
         }
     }
 
@@ -124,13 +132,13 @@ public sealed class ResearchService(IMcpClient client)
         var tools = await DiscoverAsync(server.Url, token);
         var allowed = tools.Where(tool => server.Tools.Contains(tool.Name)).ToArray();
 
-        if (server.Url == Weather)
-            return allowed.Length == 2 ? await WeatherLookup.FetchAsync(client, question, token) : "";
+        if (server.Url == Weather && allowed.Length == 2)
+            return await WeatherLookup.FetchAsync(client, question, token);
 
         var tool = allowed.FirstOrDefault();
 
-        if (tool is null || QueryKey(tool.InputSchema, server.Url == Exa) is not { } key)
-            return "";
+        if (server.Url == Weather || tool is null || QueryKey(tool.InputSchema, server.Url == Exa) is not { } key)
+            throw new McpToolsUnavailableException();
 
         var query = SearchTerms(server.Url, question);
         var fields = new Dictionary<string, string> { [key] = query };
@@ -164,9 +172,7 @@ public sealed class ResearchService(IMcpClient client)
     private static ResearchResult WithSources(ResearchServer server, string text)
     {
         var context = text[..Math.Min(text.Length, 12000)];
-        var name = Servers.FirstOrDefault(known => known.Url == server.Url)?.Name ?? server.Name;
-        var display = Regex.Replace(name, @"[^\p{L}\p{N} .·-]", "");
-        var footer = $"\n\n**MCP source** · {display}";
+        var footer = $"\n\n**MCP source** · {ResearchFailure.DisplayName(server)}";
 
         if (server.Url == Weather)
             footer += " · [Open-Meteo](https://open-meteo.com/)";
