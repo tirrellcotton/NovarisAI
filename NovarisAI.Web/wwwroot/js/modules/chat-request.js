@@ -228,6 +228,10 @@ class ChatRequestController {
         responsePanel.hidden = false;
         const previous = isRetry ? this.retrySubmission : undefined;
         const requestBody = previous?.requestBody ?? new FormData(form);
+        const research = form.querySelector("[data-research-mode]");
+        if (research) {
+            requestBody.set(research.name, research.value);
+        }
         const promptContent = previous?.promptContent ?? (isRetry ? "" : prompt.value);
         let userMessage = previous?.userMessage;
         if (isRetry) {

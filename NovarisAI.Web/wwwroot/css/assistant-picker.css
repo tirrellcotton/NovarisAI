@@ -106,11 +106,11 @@
 .picker-row [data-favorite][aria-pressed="true"] .line-icon { fill: currentColor; color: var(--nv-accent); }
 
 @container (max-width: 46rem) {
-  .composer-tools:has([data-reasoning]:not([hidden])) .mode-trigger { flex: 1 0 100%; }
+  .composer-tools:has([data-reasoning]:not([hidden])) .composer-modes { flex: 1 0 100%; }
 }
 
 @container (max-width: 32rem) {
-  .mode-trigger { flex: 1 0 100%; }
+  .composer-modes { flex: 1 0 100%; }
 }
 
 @media (max-width: 720px) {

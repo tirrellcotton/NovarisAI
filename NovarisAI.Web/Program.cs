@@ -31,6 +31,8 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<IMarkdownRenderer, MarkdownRenderer>();
 builder.Services.AddScoped<IConversationManager, ConversationManager>();
 builder.Services.AddScoped<AttachmentManager>();
+builder.Services.AddSingleton<IMcpClient, McpClient>();
+builder.Services.AddScoped<ResearchService>();
 builder.Services.AddSingleton<IAttachmentTextExtractor, AttachmentTextExtractor>();
 
 builder.Services.Configure<OllamaOptions>(

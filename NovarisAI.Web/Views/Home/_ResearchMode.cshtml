@@ -1,0 +1,31 @@
+@{
+    var icons = Url.Content("~/novaris/icons.svg");
+}
+<input type="hidden" name="Research" data-research-mode />
+<div class="research-picker" data-research-picker hidden>
+    <button type="button" class="research-trigger" aria-controls="research-options" aria-expanded="false">
+        <svg class="line-icon" aria-hidden="true"><use href="@icons#nv-network"/></svg>
+        <span class="sr-only">Research mode</span>
+        <span data-research-label>Offline</span>
+        <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <div id="research-options" class="research-options" role="group" aria-labelledby="research-heading" hidden>
+        <h2 id="research-heading">Research mode</h2>
+        <button type="button" data-research-choice="Offline" aria-pressed="true">
+            <svg class="line-icon" aria-hidden="true"><use href="@icons#nv-shield"/></svg>
+            <span>Offline<small>Answer locally without MCP lookups.</small></span>
+        </button>
+        <button type="button" data-research-choice="Hybrid" aria-pressed="false">
+            <svg class="line-icon" aria-hidden="true"><use href="@icons#nv-automation"/></svg>
+            <span>Hybrid<small>Look up sources when the question calls for it.</small></span>
+        </button>
+        <button type="button" data-research-choice="Online" aria-pressed="false">
+            <svg class="line-icon" aria-hidden="true"><use href="@icons#nv-network"/></svg>
+            <span>Online<small>Try a lookup for every eligible question.</small></span>
+        </button>
+        <button type="button" data-mcp-open aria-haspopup="dialog" aria-controls="mcp-servers">
+            <svg class="line-icon" aria-hidden="true"><use href="@icons#nv-settings"/></svg>
+            Manage MCP servers
+        </button>
+    </div>
+</div>

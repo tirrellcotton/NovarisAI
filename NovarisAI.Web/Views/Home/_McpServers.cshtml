@@ -1,0 +1,34 @@
+<dialog id="mcp-servers" class="mcp-dialog" aria-labelledby="mcp-title"
+        data-test-url="@Url.Action("DiscoverMcp", "Home")">
+    <h2 id="mcp-title">MCP servers</h2>
+    <p data-mcp-status role="status"></p>
+    <p data-mcp-error role="alert"></p>
+    <div data-mcp-manager>
+        <p>In Hybrid and Online modes, an enabled server can receive your entire question. Questions over 1,024 characters, chat history and attachments stay out of MCP lookups.</p>
+        <ul class="mcp-list" data-mcp-list aria-label="Configured servers"></ul>
+        <form method="dialog" class="mcp-actions">
+            <button type="button" data-mcp-add>Add server</button>
+            <button class="mcp-primary">Done</button>
+        </form>
+    </div>
+    <form data-mcp-setup hidden>
+        @Html.AntiForgeryToken()
+        <label class="mcp-field">Display name
+            <input name="Name" type="text" required maxlength="48" autocomplete="off" placeholder="Team docs" />
+        </label>
+        <label class="mcp-field">Server URL
+            <input name="Endpoint" type="url" required maxlength="500" autocomplete="off" spellcheck="false"
+                   aria-describedby="mcp-endpoint-hint" placeholder="https://docs.example.com/mcp" />
+        </label>
+        <p id="mcp-endpoint-hint">Use a trusted public HTTPS endpoint without credentials, query parameters, or a fragment.</p>
+        <fieldset class="mcp-review" data-mcp-review hidden>
+            <legend>Approve search tools</legend>
+            <p>Approved tools can receive search terms when this server is enabled.</p>
+            <div data-mcp-tools></div>
+        </fieldset>
+        <div class="mcp-actions">
+            <button type="button" data-mcp-cancel>Cancel</button>
+            <button class="mcp-primary" data-mcp-submit>Test connection</button>
+        </div>
+    </form>
+</dialog>
