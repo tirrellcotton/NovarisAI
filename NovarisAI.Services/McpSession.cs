@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using NovarisAI.Core.Models;
 
 namespace NovarisAI.Services;
 
@@ -59,7 +60,7 @@ internal sealed class McpSession(Uri endpoint) : IAsyncDisposable
             !capabilities.TryGetProperty("tools", out var tools) ||
             tools.ValueKind != JsonValueKind.Object)
         {
-            throw new InvalidDataException("The MCP server does not advertise tools.");
+            throw new McpToolsUnavailableException();
         }
 
         await SendNotificationAsync("notifications/initialized", null, cancellationToken);

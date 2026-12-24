@@ -43,6 +43,8 @@ Open **MCP servers** in the sidebar or choose **Manage MCP servers** in the rese
 | Hybrid | Looks up recognized topics and requests for current information, documentation or sources. Other questions go straight to Ollama. |
 | Online | Attempts research for each eligible question. If no compatible server is enabled or a lookup fails, the response includes a local-answer notice. |
 
+If a lookup fails, the **Local answer** notice names the provider and suggests a next step. For a rate limit (HTTP 429), try again later or choose another provider. For an access denial (HTTP 401 or 403), check whether the provider still accepts anonymous requests. Use **Test connection** to check tool availability without sending a question. A successful test does not guarantee a later search will succeed.
+
 Hybrid uses keywords to select one provider per question. Try these examples after enabling the corresponding server.
 
 | Provider | Example question |
