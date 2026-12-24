@@ -29,6 +29,8 @@ public class ChatViewModel
 
     public int? PendingMessageId { get; set; }
 
+    public string? Research { get; set; }
+
     [BindNever]
     public int RemainingAttachmentCharacters { get; set; } = AttachmentManager.TextBudget;
 

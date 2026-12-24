@@ -734,6 +734,7 @@ async function main() {
         browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
         await verify(browser, url, requests);
         await require('./attachments.playwright.cjs')(browser, url, requests, send, path.join(data, 'novaris.db'), artifacts);
+        await require('./research.playwright.cjs')(browser, url, send, artifacts);
         console.log('Passed workspace checks');
     } finally {
         app.kill();

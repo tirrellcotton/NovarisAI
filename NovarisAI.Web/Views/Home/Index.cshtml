@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="~/css/workspace-panel.css" asp-append-version="true"/>
     <link rel="stylesheet" href="~/css/attachment-help.css" asp-append-version="true"/>
     <link rel="stylesheet" href="~/css/chat-decisions.css" asp-append-version="true"/>
+    <link rel="stylesheet" href="~/css/mcp.css" asp-append-version="true"/>
 }
 
 <div class="chat-shell">
@@ -28,6 +29,11 @@
             New chat
         </a>
         <partial name="_History" model="Model" />
+        <button type="button" class="mcp-sidebar" data-mcp-open hidden
+                aria-haspopup="dialog" aria-controls="mcp-servers">
+            <svg class="line-icon" aria-hidden="true"><use href="@(Url.Content("~/novaris/icons.svg"))#nv-settings"/></svg>
+            MCP servers
+        </button>
         <details class="model-guide">
             <summary>Model guide</summary>
 
@@ -97,4 +103,6 @@
     </main>
     <partial name="_AssistantPicker" />
     <partial name="_ChatDecisions" />
+    <partial name="_McpServers" />
+    <script type="application/json" id="mcp-catalog">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(NovarisAI.BusinessLogic.ResearchCatalog.Servers, System.Text.Json.JsonSerializerOptions.Web))</script>
 </div>
