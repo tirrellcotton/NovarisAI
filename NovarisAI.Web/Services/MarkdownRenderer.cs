@@ -31,6 +31,8 @@ public sealed class MarkdownRenderer : IMarkdownRenderer
     private static HtmlSanitizer CreateSanitizer()
     {
         var sanitizer = new HtmlSanitizer();
+        // Untrusted research text can influence model output. Never auto-load tracking images.
+        sanitizer.AllowedTags.Remove("img");
         sanitizer.AllowedAttributes.Add("class");
         return sanitizer;
     }

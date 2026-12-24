@@ -20,28 +20,31 @@
         <textarea asp-for="Prompt" class="chat__textarea" rows="2" aria-label="Prompt"
                   aria-describedby="prompt-keyboard-hint" placeholder="Message Novaris AI…"></textarea>
         <div class="composer-tools">
-            <select asp-for="PromptPreset" aria-label="Assistant mode" data-chat-preset>
+            <div class="composer-modes">
+                <select asp-for="PromptPreset" aria-label="Assistant mode" data-chat-preset>
 
-                @foreach (var group in AssistantCatalog.All.GroupBy(mode => mode.Category))
-                {
-                    <optgroup label="@group.Key">
+                    @foreach (var group in AssistantCatalog.All.GroupBy(mode => mode.Category))
+                    {
+                        <optgroup label="@group.Key">
 
-                        @foreach (var mode in group)
-                        {
-                            var defaultModel = ChatModelOptions.DefaultFor(mode.Preset);
-                            <option value="@mode.Preset" data-name="@mode.Name" data-model-name="@defaultModel.Name"
-                                    data-thinking="@(ChatModelOptions.SupportsThinking(mode.Model) ? "true" : null)"
-                                    data-suggestion="@mode.SuggestedPrompt">@mode.Name (@defaultModel.Name)</option>
-                        }
-                    </optgroup>
-                }
-            </select>
-            <button type="button" class="mode-trigger" aria-haspopup="dialog" aria-controls="assistant-picker" hidden>
-                <svg class="line-icon" aria-hidden="true"><use href="@(Url.Content("~/novaris/icons.svg"))#nv-dashboard"/></svg>
-                <span class="sr-only">Assistant mode</span>
-                <span data-mode-label></span>
-                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
+                            @foreach (var mode in group)
+                            {
+                                var defaultModel = ChatModelOptions.DefaultFor(mode.Preset);
+                                <option value="@mode.Preset" data-name="@mode.Name" data-model-name="@defaultModel.Name"
+                                        data-thinking="@(ChatModelOptions.SupportsThinking(mode.Model) ? "true" : null)"
+                                        data-suggestion="@mode.SuggestedPrompt">@mode.Name (@defaultModel.Name)</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+                <button type="button" class="mode-trigger" aria-haspopup="dialog" aria-controls="assistant-picker" hidden>
+                    <svg class="line-icon" aria-hidden="true"><use href="@(Url.Content("~/novaris/icons.svg"))#nv-dashboard"/></svg>
+                    <span class="sr-only">Assistant mode</span>
+                    <span data-mode-label></span>
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <partial name="_ResearchMode" />
+            </div>
             <label class="attach-picker" title="Attach files">
                 <input type="file" name="Files" multiple aria-label="Attach files"
                        aria-describedby="attachment-help"

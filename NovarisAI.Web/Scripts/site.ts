@@ -4,6 +4,7 @@ import { initializeConversationList } from "./modules/conversation-list.js";
 import { initializeWorkspacePanel } from "./modules/workspace-panel.js";
 import { whenDocumentReady } from "./modules/dom.js";
 import { initializeChatRequestState } from "./modules/chat-request.js";
+import { initializeResearchMode } from "./modules/research-mode.js";
 
 type ThemeName = string;
 
@@ -29,6 +30,7 @@ whenDocumentReady(/** Connect the workspace controls once the page markup is ava
     initializeSyntaxHighlighting();
     initializeAssistantModel();
     initializeAssistantPicker();
+    initializeResearchMode();
     initializeChatRequestState(highlightCodeBlocks);
 });
 

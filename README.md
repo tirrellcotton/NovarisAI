@@ -8,6 +8,7 @@ The app uses the Novaris Software Style, with the circular network logo, Aureliu
 
 - Runs against local Ollama models.
 - Streams responses into the chat interface.
+- Optionally searches nine built-in public MCP providers or trusted custom servers while Ollama generates the reply.
 - Persists conversations and messages in a local SQLite database.
 - Renders model responses as sanitized Markdown with syntax highlighting.
 - Automatically uses the recommended model for each assistant mode.
@@ -31,6 +32,36 @@ After stopping a response or encountering a model error, select **Retry** to reu
 The welcome screen offers six starters. Select **Summarize a document**, **Analyze data**, **Improve writing**, **Plan a project**, **Explain a concept**, or **Review code** to activate the matching assistant and its assigned model. If the composer contains text, choose **Insert starter** to put the suggestion above your text, **Replace draft** to start over, or **Cancel** to keep your draft and current assistant. Nothing is sent until you submit it.
 
 ![Chat in Aurelius Light with six starter prompts and the General assistant](Documentation/screenshots/chat-general.png)
+
+### Optional MCP research
+
+Open **MCP servers** in the sidebar or choose **Manage MCP servers** in the research menu beside the assistant picker. Enable a trusted server, then choose a mode. Server permissions and mode persist in this browser across chats. All servers start disabled.
+
+| Mode | Chat behavior |
+| --- | --- |
+| Offline (default) | Makes no MCP requests for answers. You can still explicitly test a server. |
+| Hybrid | Looks up recognized topics and requests for current information, documentation or sources. Other questions go straight to Ollama. |
+| Online | Attempts research for each eligible question. If no compatible server is enabled or a lookup fails, the response includes a local-answer notice. |
+
+Hybrid uses keywords to select one provider per question. Try these examples after enabling the corresponding server.
+
+| Provider | Example question |
+| --- | --- |
+| [Microsoft Learn](https://learn.microsoft.com/en-us/training/support/mcp-developer-reference) | Which .NET SDK does dotnet use? |
+| [Cloudflare Docs](https://github.com/cloudflare/mcp-server-cloudflare) | What are Cloudflare Workers? |
+| [OpenAI Docs](https://developers.openai.com/learn/docs-mcp) | How do I stream responses from the OpenAI API? |
+| [Exa Web Search](https://exa.ai/mcp) | Search the web for NASA Artemis |
+| [Open-Meteo weather](https://github.com/cyanheads/open-meteo-mcp-server) | What is the weather in Chicago today? |
+| [Wikipedia](https://github.com/cyanheads/wikipedia-mcp-server) | Search Wikipedia for Ada Lovelace |
+| [Wikidata](https://github.com/cyanheads/wikidata-mcp-server) | Search Wikidata for Chicago |
+| [arXiv](https://github.com/cyanheads/arxiv-mcp-server) | Find arXiv papers on transformers |
+| [Hacker News](https://github.com/cyanheads/hn-mcp-server) | Hacker News about Rust |
+
+The last five servers are community-hosted by cyanheads. Public servers may rate-limit requests. Check each provider's terms before commercial use. For weather, include the city explicitly. Forecasts use the first geocoding match and cover seven days.
+
+Use **Add server** for anonymous public HTTPS MCP endpoints with Streamable HTTP. Enter a name and URL, test the connection, and approve the search tools you trust. Custom tools must advertise read-only access and accept one string query field (`query`, `search`, `q`, `search_query`, `searchTerm` or `question`). Tool descriptions and read-only declarations come from the server. Use **Edit** to retest and change permissions. Credentials, query strings, redirects, private networks and local processes are unsupported.
+
+**Privacy.** A lookup can send your entire current question to one enabled provider, including when retrying a message. Questions longer than 1,024 characters skip research. MCP receives no previous messages or attachment data. Weather lookups send a location and forecast parameters only to the enabled weather provider. For other queries, if the selected provider is disabled, routing tries enabled Exa, the first enabled custom provider, or a sole enabled non-weather provider, in that order. A failed request falls back to Ollama locally. Ollama receives results as untrusted context. The provider and available source links are saved with the answer. Review the links before relying on generated claims.
 
 ### Split View
 
@@ -91,7 +122,7 @@ The assistant determines the model shown in the header. See the [assistant promp
 | Development | .NET Developer, Front End Developer, Python Developer, Unit Tests, Databases, Documentation | Qwen Coder 7B |
 | Development | Code Review, Software Architecture, Debugging | Qwen Coder 14B |
 
-You can paste text or attach files in any assistant mode. For **Document Comparison**, give each version a distinct filename. Live web search and audio transcription are unavailable.
+You can paste text or attach files in any assistant mode. For **Document Comparison**, give each version a distinct filename. Audio transcription is unavailable.
 
 ## Attach files
 
@@ -183,6 +214,7 @@ Build the full solution:
 
 ```bash
 dotnet build NovarisAI.slnx
+dotnet run --project Tests/ResearchChecks
 ```
 
 Run the TypeScript check and client tests from `NovarisAI.Web` with the project's development dependencies available.
