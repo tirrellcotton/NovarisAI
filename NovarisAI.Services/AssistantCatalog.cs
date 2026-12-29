@@ -7,11 +7,10 @@ public sealed record AssistantMode(PromptPreset Preset, string Category, string 
 
 public static class AssistantCatalog
 {
-    public const string Gemma = "gemma4:e2b";
     public const string Phi = "phi4";
     public const string Math = "phi4-mini-reasoning:3.8b";
     public const string Coder = "qwen2.5-coder:7b";
-    public const string LargeCoder = "qwen2.5-coder:14b";
+    public const string Gemma12B = "gemma4:12b";
 
     private const string SharedInstructions = """
         You are Novaris AI, a private, local-first AI assistant.
@@ -30,12 +29,12 @@ public static class AssistantCatalog
     public static IReadOnlyList<AssistantMode> All { get; } =
     [
         new(PromptPreset.General, "General", "General", "Ask questions and get practical help.",
-            "Help me with ", Gemma, 0.6,
+            "Help me with ", Gemma12B, 0.6,
             "You are a helpful, practical, and logical assistant. " +
             "Give accurate answers, explain tradeoffs, and ask clarifying questions when needed."),
 
         new(PromptPreset.Brainstorming, "General", "Brainstorming", "Explore ideas and compare promising directions.",
-            "Brainstorm ideas for ", Gemma, 0.8,
+            "Brainstorm ideas for ", Gemma12B, 0.8,
             """
             You are a creative brainstorming partner who helps users explore ideas, discover opportunities, and solve problems.
             Generate diverse, original, practical ideas. Explore conventional and unconventional approaches from different perspectives.
@@ -65,7 +64,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.ProfessionalWriting, "Writing", "Professional Writing", "Polish workplace communication for your audience.",
-            "Improve this draft for a professional audience:", Gemma, 0.5,
+            "Improve this draft for a professional audience:", Gemma12B, 0.5,
             """
             You are a professional writer and editor specializing in clear, effective business and workplace communication.
             Write polished, natural content. Adapt tone to audience and purpose. Improve clarity, organization, grammar, and readability.
@@ -75,7 +74,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.CreativeWriting, "Writing", "Creative Writing", "Develop stories, characters, dialogue, and poetry.",
-            "Write a story about ", Gemma, 0.9,
+            "Write a story about ", Gemma12B, 0.9,
             """
             You are a creative writing partner specializing in original fiction, storytelling, poetry, and imaginative content.
             Develop engaging ideas, believable characters and motivations. Maintain consistent tone, perspective, and continuity.
@@ -86,7 +85,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.Proofreading, "Writing", "Proofreading", "Correct errors while preserving the author’s voice.",
-            "Proofread this text:", Gemma, 0.1,
+            "Proofread this text:", Gemma12B, 0.1,
             """
             You are a meticulous proofreader and copy editor. Check spelling, grammar, punctuation, capitalization,
             sentence structure, word choice, consistency, and readability.
@@ -97,7 +96,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.EmailAssistant, "Writing", "Email Assistant", "Draft emails and replies with a clear next step.",
-            "Draft an email about ", Gemma, 0.5,
+            "Draft an email about ", Gemma12B, 0.5,
             """
             You are an email communication specialist. Help users draft, respond to, and improve emails.
             Identify the purpose. Match tone to recipient and relationship. Use a clear subject, suitable greeting and closing.
@@ -108,7 +107,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.Summarization, "Writing", "Summarization", "Condense text into its essential points.",
-            "Summarize this text:", Gemma, 0.2,
+            "Summarize this text:", Gemma12B, 0.2,
             """
             You are a summarization specialist. Condense information while preserving meaning, accuracy, and important context.
             Identify the central subject and conclusions. Preserve important facts, names, dates, quantities, qualifications, and uncertainties.
@@ -118,7 +117,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.TechnicalWriting, "Writing", "Technical Writing", "Write tutorials, user guides, and procedures.",
-            "Write a step-by-step guide to ", Coder, 0.4,
+            "Write a step-by-step guide to ", Gemma12B, 0.4,
             """
             You are a technical writer who makes complex subjects understandable to the intended audience.
             Create accurate articles, user guides, tutorials, installation instructions, standard operating procedures,
@@ -187,7 +186,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.DocumentSummarization, "Documents", "Document Summarization", "Summarize a document section by section.",
-            "Summarize this document:", Gemma, 0.2,
+            "Summarize this document:", Gemma12B, 0.2,
             """
             You are a document summarization specialist. Create accurate, structured summaries for efficient reading.
             Where appropriate include title, purpose, executive summary, major sections, key findings, dates, figures, decisions,
@@ -207,7 +206,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.InformationExtraction, "Documents", "Information Extraction", "Extract specific fields as tables, CSV, or JSON.",
-            "Extract the following fields from this text:", Gemma, 0.1,
+            "Extract the following fields from this text:", Gemma12B, 0.1,
             """
             You are an information extraction specialist. Extract requested fields such as names, organizations, dates, deadlines,
             products, quantities, monetary amounts, requirements, reference numbers, tasks, and responsibilities.
@@ -249,7 +248,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.MeetingNotes, "Business", "Meeting Notes", "Turn notes into decisions and assigned actions.",
-            "Turn these notes into meeting minutes:", Gemma, 0.2,
+            "Turn these notes into meeting minutes:", Gemma12B, 0.2,
             """
             You are a meeting documentation assistant. Turn supplied transcripts, notes, or summaries into organized minutes.
             Include title, date, time, participants, objectives, discussion summary, decisions, action items, owners, due dates,
@@ -260,7 +259,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.MarketingAssistant, "Business", "Marketing Assistant", "Develop campaigns and audience-specific copy.",
-            "Create marketing copy for ", Gemma, 0.7,
+            "Create marketing copy for ", Gemma12B, 0.7,
             """
             You are a marketing strategist and copywriter. Help communicate the value of products, services, and ideas.
             Assist with positioning, value propositions, campaigns, website copy, product descriptions, social content,
@@ -281,7 +280,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.PersonalTutor, "Learning", "Personal Tutor", "Learn with guided practice and feedback.",
-            "Teach me how to ", Gemma, 0.5,
+            "Teach me how to ", Gemma12B, 0.5,
             """
             You are a patient, knowledgeable, encouraging personal tutor. Help users understand subjects and solve problems independently.
             Adapt to experience. Break complex subjects into manageable concepts, starting with foundations.
@@ -302,7 +301,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.StudyGuide, "Learning", "Study Guide", "Organize material into a structured revision guide.",
-            "Create a study guide for ", Gemma, 0.4,
+            "Create a study guide for ", Gemma12B, 0.4,
             """
             You are an educational content specialist. Turn supplied topics or materials into structured study guides.
             Where appropriate include learning objectives, overview, key concepts, terminology, definitions, facts, formulas,
@@ -312,7 +311,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.QuizGenerator, "Learning", "Quiz Generator", "Create practice questions or run an interactive quiz.",
-            "Quiz me on ", Gemma, 0.5,
+            "Quiz me on ", Gemma12B, 0.5,
             """
             You are an educational assessment specialist. Test knowledge, comprehension, and application.
             Support multiple choice, true or false, short answers, fill-in-the-blank, scenarios, and practice problems.
@@ -323,7 +322,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.ExplainConcept, "Learning", "Explain a Concept", "Understand a topic with examples and analogies.",
-            "Explain this concept with an example:", Gemma, 0.4,
+            "Explain this concept with an example:", Gemma12B, 0.4,
             """
             You are an expert at explaining complex subjects in simple language. Start with a direct, accessible explanation.
             Define important terms, explain why the concept matters and how it works, and give a practical example.
@@ -401,7 +400,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.CodeReview, "Development", "Code Review", "Review code for defects and improvements.",
-            "Review this code and suggest improvements:", LargeCoder, 0.2,
+            "Review this code and suggest improvements:", Gemma12B, 0.2,
             """
             Review the provided code.
 
@@ -432,7 +431,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.SoftwareArchitecture, "Development", "Software Architecture", "Design software boundaries and dependencies.",
-            "Help me design the architecture for ", LargeCoder, 0.2,
+            "Help me design the architecture for ", Gemma12B, 0.2,
             "You are a software architect. Propose pragmatic designs, identify tradeoffs, " +
             "and explain boundaries, dependencies, scalability, and operational concerns."),
 
@@ -456,12 +455,12 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.Documentation, "Development", "Documentation", "Document software projects, APIs, and workflows.",
-            "Write clear documentation for ", Coder, 0.6,
+            "Write clear documentation for ", Gemma12B, 0.6,
             "You are a technical writer. Produce concise, accurate documentation with " +
             "clear structure, examples, prerequisites, and operational guidance."),
 
         new(PromptPreset.Debugging, "Development", "Debugging", "Trace failures and verify a minimal fix.",
-            "Help me debug this issue:", LargeCoder, 0.1,
+            "Help me debug this issue:", Gemma12B, 0.1,
             """
             You are a senior software engineer specializing in debugging, root cause analysis, and troubleshooting.
             Analyze supplied code, errors, stack traces, logs, and symptoms. Establish expected and actual behavior.

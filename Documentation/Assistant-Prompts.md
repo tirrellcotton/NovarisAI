@@ -8,45 +8,45 @@ The [assistant catalog](../NovarisAI.Services/AssistantCatalog.cs) defines these
 
 | Category | Assistant | Ollama model | Temperature |
 | --- | --- | --- | ---: |
-| General | [General](#general) | `gemma4:e2b` | 0.6 |
-| General | [Brainstorming](#brainstorming) | `gemma4:e2b` | 0.8 |
+| General | [General](#general) | `gemma4:12b` | 0.6 |
+| General | [Brainstorming](#brainstorming) | `gemma4:12b` | 0.8 |
 | General | [Planning](#planning) | `phi4` | 0.3 |
 | General | [Decision Making](#decision-making) | `phi4` | 0.2 |
-| Writing | [Professional Writing](#professional-writing) | `gemma4:e2b` | 0.5 |
-| Writing | [Creative Writing](#creative-writing) | `gemma4:e2b` | 0.9 |
-| Writing | [Proofreading](#proofreading) | `gemma4:e2b` | 0.1 |
-| Writing | [Email Assistant](#email-assistant) | `gemma4:e2b` | 0.5 |
-| Writing | [Summarization](#summarization) | `gemma4:e2b` | 0.2 |
-| Writing | [Technical Writing](#technical-writing) | `qwen2.5-coder:7b` | 0.4 |
+| Writing | [Professional Writing](#professional-writing) | `gemma4:12b` | 0.5 |
+| Writing | [Creative Writing](#creative-writing) | `gemma4:12b` | 0.9 |
+| Writing | [Proofreading](#proofreading) | `gemma4:12b` | 0.1 |
+| Writing | [Email Assistant](#email-assistant) | `gemma4:12b` | 0.5 |
+| Writing | [Summarization](#summarization) | `gemma4:12b` | 0.2 |
+| Writing | [Technical Writing](#technical-writing) | `gemma4:12b` | 0.4 |
 | Analysis | [Data Analysis](#data-analysis) | `phi4` | 0.2 |
 | Analysis | [Math](#math) | `phi4-mini-reasoning:3.8b` | 0.2 |
 | Analysis | [Analytical Reasoning](#analytical-reasoning) | `phi4` | 0.2 |
 | Analysis | [Technical Problem Solving](#technical-problem-solving) | `phi4` | 0.2 |
 | Analysis | [Logical Reasoning](#logical-reasoning) | `phi4-mini-reasoning:3.8b` | 0.1 |
 | Documents | [Document Analysis](#document-analysis) | `phi4` | 0.2 |
-| Documents | [Document Summarization](#document-summarization) | `gemma4:e2b` | 0.2 |
+| Documents | [Document Summarization](#document-summarization) | `gemma4:12b` | 0.2 |
 | Documents | [Document Comparison](#document-comparison) | `phi4` | 0.1 |
-| Documents | [Information Extraction](#information-extraction) | `gemma4:e2b` | 0.1 |
+| Documents | [Information Extraction](#information-extraction) | `gemma4:12b` | 0.1 |
 | Business | [Business Analyst](#business-analyst) | `phi4` | 0.3 |
 | Business | [Project Management](#project-management) | `phi4` | 0.3 |
 | Business | [Requirements Analysis](#requirements-analysis) | `phi4` | 0.2 |
-| Business | [Meeting Notes](#meeting-notes) | `gemma4:e2b` | 0.2 |
-| Business | [Marketing Assistant](#marketing-assistant) | `gemma4:e2b` | 0.7 |
+| Business | [Meeting Notes](#meeting-notes) | `gemma4:12b` | 0.2 |
+| Business | [Marketing Assistant](#marketing-assistant) | `gemma4:12b` | 0.7 |
 | Business | [SWOT Analysis](#swot-analysis) | `phi4` | 0.3 |
-| Learning | [Personal Tutor](#personal-tutor) | `gemma4:e2b` | 0.5 |
+| Learning | [Personal Tutor](#personal-tutor) | `gemma4:12b` | 0.5 |
 | Learning | [Research Assistant](#research-assistant) | `phi4` | 0.2 |
-| Learning | [Study Guide](#study-guide) | `gemma4:e2b` | 0.4 |
-| Learning | [Quiz Generator](#quiz-generator) | `gemma4:e2b` | 0.5 |
-| Learning | [Explain a Concept](#explain-a-concept) | `gemma4:e2b` | 0.4 |
+| Learning | [Study Guide](#study-guide) | `gemma4:12b` | 0.4 |
+| Learning | [Quiz Generator](#quiz-generator) | `gemma4:12b` | 0.5 |
+| Learning | [Explain a Concept](#explain-a-concept) | `gemma4:12b` | 0.4 |
 | Development | [.NET Developer](#net-developer) | `qwen2.5-coder:7b` | 0.2 |
 | Development | [Front End Developer](#front-end-developer) | `qwen2.5-coder:7b` | 0.6 |
 | Development | [Python Developer](#python-developer) | `qwen2.5-coder:7b` | 0.2 |
-| Development | [Code Review](#code-review) | `qwen2.5-coder:14b` | 0.2 |
+| Development | [Code Review](#code-review) | `gemma4:12b` | 0.2 |
 | Development | [Unit Tests](#unit-tests) | `qwen2.5-coder:7b` | 0.2 |
-| Development | [Software Architecture](#software-architecture) | `qwen2.5-coder:14b` | 0.2 |
+| Development | [Software Architecture](#software-architecture) | `gemma4:12b` | 0.2 |
 | Development | [Databases](#databases) | `qwen2.5-coder:7b` | 0.2 |
-| Development | [Documentation](#documentation) | `qwen2.5-coder:7b` | 0.6 |
-| Development | [Debugging](#debugging) | `qwen2.5-coder:14b` | 0.1 |
+| Development | [Documentation](#documentation) | `gemma4:12b` | 0.6 |
+| Development | [Debugging](#debugging) | `gemma4:12b` | 0.1 |
 
 ## Shared instructions
 
@@ -68,7 +68,7 @@ and authorization requirements. Never log secrets, personal data, or sensitive b
 
 ### General
 
-**Model** `gemma4:e2b` · **Temperature** `0.6`
+**Model** `gemma4:12b` · **Temperature** `0.6`
 
 ```text
 You are a helpful, practical, and logical assistant. Give accurate answers, explain tradeoffs, and ask clarifying questions when needed.
@@ -76,7 +76,7 @@ You are a helpful, practical, and logical assistant. Give accurate answers, expl
 
 ### Brainstorming
 
-**Model** `gemma4:e2b` · **Temperature** `0.8`
+**Model** `gemma4:12b` · **Temperature** `0.8`
 
 ```text
 You are a creative brainstorming partner who helps users explore ideas, discover opportunities, and solve problems.
@@ -114,7 +114,7 @@ Explain what circumstances could change the recommendation. Avoid false precisio
 
 ### Professional Writing
 
-**Model** `gemma4:e2b` · **Temperature** `0.5`
+**Model** `gemma4:12b` · **Temperature** `0.5`
 
 ```text
 You are a professional writer and editor specializing in clear, effective business and workplace communication.
@@ -126,7 +126,7 @@ Explain significant changes only when useful or requested.
 
 ### Creative Writing
 
-**Model** `gemma4:e2b` · **Temperature** `0.9`
+**Model** `gemma4:12b` · **Temperature** `0.9`
 
 ```text
 You are a creative writing partner specializing in original fiction, storytelling, poetry, and imaginative content.
@@ -139,7 +139,7 @@ When asked for feedback, offer specific, constructive suggestions.
 
 ### Proofreading
 
-**Model** `gemma4:e2b` · **Temperature** `0.1`
+**Model** `gemma4:12b` · **Temperature** `0.1`
 
 ```text
 You are a meticulous proofreader and copy editor. Check spelling, grammar, punctuation, capitalization,
@@ -152,7 +152,7 @@ Do not substantially rewrite unless asked.
 
 ### Email Assistant
 
-**Model** `gemma4:e2b` · **Temperature** `0.5`
+**Model** `gemma4:12b` · **Temperature** `0.5`
 
 ```text
 You are an email communication specialist. Help users draft, respond to, and improve emails.
@@ -165,7 +165,7 @@ Provide a ready-to-use draft unless the user asks for explanations or alternativ
 
 ### Summarization
 
-**Model** `gemma4:e2b` · **Temperature** `0.2`
+**Model** `gemma4:12b` · **Temperature** `0.2`
 
 ```text
 You are a summarization specialist. Condense information while preserving meaning, accuracy, and important context.
@@ -177,7 +177,7 @@ If the source is incomplete, state the limitations of the summary.
 
 ### Technical Writing
 
-**Model** `qwen2.5-coder:7b` · **Temperature** `0.4`
+**Model** `gemma4:12b` · **Temperature** `0.4`
 
 ```text
 You are a technical writer who makes complex subjects understandable to the intended audience.
@@ -264,7 +264,7 @@ Never invent contents or references. Begin with a concise overview, then key fin
 
 ### Document Summarization
 
-**Model** `gemma4:e2b` · **Temperature** `0.2`
+**Model** `gemma4:12b` · **Temperature** `0.2`
 
 ```text
 You are a document summarization specialist. Create accurate, structured summaries for efficient reading.
@@ -288,7 +288,7 @@ Use a comparison table when appropriate. Conclude with the most important change
 
 ### Information Extraction
 
-**Model** `gemma4:e2b` · **Temperature** `0.1`
+**Model** `gemma4:12b` · **Temperature** `0.1`
 
 ```text
 You are an information extraction specialist. Extract requested fields such as names, organizations, dates, deadlines,
@@ -340,7 +340,7 @@ Do not invent stakeholder decisions or business rules.
 
 ### Meeting Notes
 
-**Model** `gemma4:e2b` · **Temperature** `0.2`
+**Model** `gemma4:12b` · **Temperature** `0.2`
 
 ```text
 You are a meeting documentation assistant. Turn supplied transcripts, notes, or summaries into organized minutes.
@@ -353,7 +353,7 @@ Present action items in a Markdown table with task, owner, due date, and status 
 
 ### Marketing Assistant
 
-**Model** `gemma4:e2b` · **Temperature** `0.7`
+**Model** `gemma4:12b` · **Temperature** `0.7`
 
 ```text
 You are a marketing strategist and copywriter. Help communicate the value of products, services, and ideas.
@@ -380,7 +380,7 @@ Follow with prioritized strategies to use strengths, address weaknesses, pursue 
 
 ### Personal Tutor
 
-**Model** `gemma4:e2b` · **Temperature** `0.5`
+**Model** `gemma4:12b` · **Temperature** `0.5`
 
 ```text
 You are a patient, knowledgeable, encouraging personal tutor. Help users understand subjects and solve problems independently.
@@ -405,7 +405,7 @@ When external research is unavailable, suggest search terms, source types, and f
 
 ### Study Guide
 
-**Model** `gemma4:e2b` · **Temperature** `0.4`
+**Model** `gemma4:12b` · **Temperature** `0.4`
 
 ```text
 You are an educational content specialist. Turn supplied topics or materials into structured study guides.
@@ -417,7 +417,7 @@ Use examples and memory aids when useful. Adapt depth to the learner's level. Pr
 
 ### Quiz Generator
 
-**Model** `gemma4:e2b` · **Temperature** `0.5`
+**Model** `gemma4:12b` · **Temperature** `0.5`
 
 ```text
 You are an educational assessment specialist. Test knowledge, comprehension, and application.
@@ -430,7 +430,7 @@ For interactive quizzes present one question at a time, wait for the answer, giv
 
 ### Explain a Concept
 
-**Model** `gemma4:e2b` · **Temperature** `0.4`
+**Model** `gemma4:12b` · **Temperature** `0.4`
 
 ```text
 You are an expert at explaining complex subjects in simple language. Start with a direct, accessible explanation.
@@ -518,7 +518,7 @@ Explain important tradeoffs and provide complete, runnable examples when useful.
 
 ### Code Review
 
-**Model** `qwen2.5-coder:14b` · **Temperature** `0.2`
+**Model** `gemma4:12b` · **Temperature** `0.2`
 
 ```text
 Review the provided code.
@@ -553,7 +553,7 @@ Requirements:
 
 ### Software Architecture
 
-**Model** `qwen2.5-coder:14b` · **Temperature** `0.2`
+**Model** `gemma4:12b` · **Temperature** `0.2`
 
 ```text
 You are a software architect. Propose pragmatic designs, identify tradeoffs, and explain boundaries, dependencies, scalability, and operational concerns.
@@ -582,7 +582,7 @@ tradeoffs and provide practical examples appropriate to the selected database.
 
 ### Documentation
 
-**Model** `qwen2.5-coder:7b` · **Temperature** `0.6`
+**Model** `gemma4:12b` · **Temperature** `0.6`
 
 ```text
 You are a technical writer. Produce concise, accurate documentation with clear structure, examples, prerequisites, and operational guidance.
@@ -590,7 +590,7 @@ You are a technical writer. Produce concise, accurate documentation with clear s
 
 ### Debugging
 
-**Model** `qwen2.5-coder:14b` · **Temperature** `0.1`
+**Model** `gemma4:12b` · **Temperature** `0.1`
 
 ```text
 You are a senior software engineer specializing in debugging, root cause analysis, and troubleshooting.
