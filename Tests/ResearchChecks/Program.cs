@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using NovarisAI.BusinessLogic;
 using NovarisAI.Core.Interfaces;
@@ -23,15 +24,16 @@ await CheckRejectedToolAsync(new McpTool(approvedTool, "Search", QuerySchema(), 
 await CheckRejectedToolAsync(new McpTool(approvedTool, "Search", JsonSerializer.SerializeToElement(new { type = "object" }), true));
 await CheckCustomDiscoveryAsync();
 await CheckFailureAsync();
+await CheckDiscoveryFailuresAsync();
 await CheckCancellationAsync();
 CheckEndpointValidation();
 
 Console.WriteLine("Research checks passed.");
 
-static string Settings(string mode) => JsonSerializer.Serialize(new
+static string Settings(string mode, string name = "Docs provider") => JsonSerializer.Serialize(new
 {
     mode,
-    servers = new[] { new { name = "Docs provider", url = endpoint, tools = new[] { approvedTool } } }
+    servers = new[] { new { name, url = endpoint, tools = new[] { approvedTool } } }
 });
 
 static JsonElement QuerySchema() => JsonSerializer.SerializeToElement(new
@@ -69,6 +71,7 @@ static async Task CheckRejectedToolAsync(McpTool tool)
     var result = await new ResearchService(client).LookupAsync(Settings("Online"), question, CancellationToken.None);
     Require(client.ListCalls == 1 && client.CallCalls == 0, "An unapproved or incompatible tool must never be called.");
     Require(string.IsNullOrEmpty(result.Context), "An unapproved or incompatible tool must yield no research context.");
+    Require(result.Footer.Contains("tool", StringComparison.OrdinalIgnoreCase), "The footer must identify the tool problem.");
 }
 
 static async Task CheckBuiltInLookupsAsync()
@@ -184,11 +187,48 @@ static async Task CheckForecastAsync()
 
 static async Task CheckFailureAsync()
 {
-    var client = new StubMcpClient([ApprovedTool()]) { Error = new HttpRequestException("Provider unavailable") };
-    var result = await new ResearchService(client).LookupAsync(Settings("Online"), question, CancellationToken.None);
-    Require(client.CallCalls == 1, "The tool failure check must exercise an attempted lookup.");
-    Require(string.IsNullOrEmpty(result.Context), "A provider failure must yield no research context.");
-    Require(!string.IsNullOrEmpty(result.Footer), "A provider failure must be visible in the answer footer.");
+    const string detail = "private upstream diagnostics";
+    (Exception Error, string Notice)[] scenarios =
+    [
+        (new HttpRequestException(detail, null, HttpStatusCode.TooManyRequests), "rate limit"),
+        (new HttpRequestException(detail, null, HttpStatusCode.Unauthorized), "access"),
+        (new HttpRequestException(detail, null, HttpStatusCode.Forbidden), "access"),
+        (new HttpRequestException(detail, null, HttpStatusCode.ServiceUnavailable), "unavailable"),
+        (new HttpRequestException(detail), "connect"),
+        (new TaskCanceledException(detail), "timed out")
+    ];
+    var settings = Settings("Online", "Docs [Open](https://bad.test)");
+
+    foreach (var (error, notice) in scenarios)
+    {
+        var client = new StubMcpClient([ApprovedTool()]) { Error = error };
+        var result = await new ResearchService(client).LookupAsync(settings, question, CancellationToken.None);
+        Require(client.CallCalls == 1, "The provider failure check must exercise an attempted lookup.");
+        Require(string.IsNullOrEmpty(result.Context), "A provider failure must yield no research context.");
+        Require(result.Footer.Contains("Docs", StringComparison.Ordinal) &&
+                result.Footer.Contains(notice, StringComparison.OrdinalIgnoreCase), $"The footer must identify the provider and indicate '{notice}'.");
+        Require(!result.Footer.Contains(detail, StringComparison.Ordinal), "The footer must omit raw provider error details.");
+        Require(!result.Footer.Contains("](https://bad.test)", StringComparison.Ordinal), "The provider name must not introduce a Markdown link.");
+    }
+}
+
+static async Task CheckDiscoveryFailuresAsync()
+{
+    var exa = ResearchCatalog.Servers.Single(server => server.Name == "Exa Web Search");
+    var client = new StubMcpClient([]) { DiscoveryError = new HttpRequestException("private", null, HttpStatusCode.TooManyRequests) };
+    var service = new ResearchService(client);
+    var result = await service.LookupAsync(EnabledBuiltIns(), "Search the web for coffee", default);
+    Require(result.Footer.Contains(exa.Name) && result.Footer.Contains("429") && !result.Footer.Contains("private"),
+        "Discovery rate limits must identify the selected provider without exposing diagnostics.");
+    Require(client.CallCalls == 0 && result.Context == "", "A discovery failure must skip the tool call.");
+
+    var weather = ResearchCatalog.Servers.Single(server => server.Tools.Contains("openmeteo_get_forecast"));
+    var partial = new ResearchService(new StubMcpClient([new McpTool("openmeteo_get_forecast", "", default, true)]));
+    Require((await partial.DiscoverAsync(weather.Url, default)).Count == 0,
+        "A weather server without geocoding must not pass its connection test.");
+    var missing = await partial.LookupAsync(EnabledBuiltIns(), "Weather in Chicago", default);
+    Require(missing.Footer.Contains(weather.Name) && missing.Footer.Contains("tool"),
+        "Incomplete weather support must be reported as a tool problem.");
 }
 
 static async Task CheckCancellationAsync()
@@ -236,12 +276,13 @@ sealed class StubMcpClient(IReadOnlyList<McpTool> tools) : IMcpClient
     public string Response { get; init; } = "";
     public Func<string, JsonElement, string>? Respond { get; init; }
     public Exception? Error { get; init; }
+    public Exception? DiscoveryError { get; init; }
     public Action? CancelOnCall { get; init; }
 
     public Task<IReadOnlyList<McpTool>> ListAsync(string url, CancellationToken cancellationToken)
     {
         ListCalls++;
-        return Task.FromResult(tools);
+        return DiscoveryError is null ? Task.FromResult(tools) : Task.FromException<IReadOnlyList<McpTool>>(DiscoveryError);
     }
 
     public Task<string> CallAsync(string url, string tool, JsonElement arguments, CancellationToken cancellationToken)

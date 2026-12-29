@@ -274,20 +274,20 @@ public class HomeController(
     {
         if (!ModelState.IsValid || url is not { Length: > 0 and <= 500 } ||
             !NovarisAI.Services.McpClient.IsValidUrl(url))
-            return BadRequest("Enter a public HTTPS server URL without credentials or query parameters.");
+            return BadRequest(new { message = "Enter a public HTTPS server URL without credentials or query parameters." });
 
         try
         {
             var tools = await research.DiscoverAsync(url, cancellationToken);
 
             if (tools.Count == 0)
-                return BadRequest("No compatible read-only search tools were found.");
+                return BadRequest(new { message = ResearchFailure.MissingTools });
 
             return Json(tools.Select(tool => new { tool.Name, tool.Description }));
         }
-        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
-            return BadRequest("Could not connect. Check the public MCP URL and whether it requires sign-in.");
+            return BadRequest(new { message = ResearchFailure.Describe(error) });
         }
     }
 

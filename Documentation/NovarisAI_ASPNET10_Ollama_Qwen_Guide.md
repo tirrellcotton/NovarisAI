@@ -1184,7 +1184,7 @@ Install additional models:
 
 ```powershell
 ollama pull qwen2.5-coder:7b
-ollama pull gemma4:e2b
+ollama pull gemma4:12b
 ollama pull phi4
 ollama pull phi4-mini-reasoning:3.8b
 ```
@@ -1210,8 +1210,8 @@ And add a dropdown:
         Qwen Coder 14B - Main Coding Model
     </option>
 
-    <option value="gemma4:e2b">
-        Gemma 4 E2B - General Assistant
+    <option value="gemma4:12b">
+        Gemma 4 12B - General Assistant
     </option>
 
     <option value="phi4">
@@ -1882,7 +1882,7 @@ AI Service Abstraction
    |      |
    |      +--> Qwen2.5-Coder 7B
    |      +--> Qwen2.5-Coder 14B
-   |      +--> Gemma 4 E2B
+   |      +--> Gemma 4 12B
    |      +--> Phi-4
    |      +--> Phi-4 mini Reasoning
    |

@@ -14,6 +14,19 @@ interface Tool {
     description: string;
 }
 
+// Only surface messages from the local discovery action, never raw fetch or parser errors.
+class DiscoveryError extends Error {}
+
+function connectionNotice(provider: string, error: unknown): string {
+    if (error instanceof DiscoveryError) return provider + " — " + error.message;
+
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+        return provider + " — Connection test timed out. Try again later.";
+    }
+
+    return provider + " — Could not complete the connection test. Check that Novaris AI is running and try again.";
+}
+
 const modes = ["Offline", "Hybrid", "Online"] as const;
 type ResearchMode = typeof modes[number];
 const storageKey = "novaris-research";
@@ -336,7 +349,7 @@ class ServerManager {
         } catch (error) {
             if (!controller.signal.aborted) {
                 this.status.textContent = "";
-                this.error.textContent = error instanceof Error ? error.message : "Unable to test this server.";
+                this.error.textContent = connectionNotice(server.name, error);
             }
         } finally {
             control.disabled = false;
@@ -431,7 +444,7 @@ class ServerManager {
         } catch (error) {
             if (!controller.signal.aborted) {
                 this.status.textContent = "";
-                this.error.textContent = error instanceof Error ? error.message : "Unable to test this server.";
+                this.error.textContent = connectionNotice(this.name.value.trim(), error);
                 this.submit.focus();
             }
         } finally {
@@ -458,14 +471,19 @@ class ServerManager {
         });
 
         if (!response.ok) {
-            const message = response.headers.get("content-type")?.startsWith("text/plain") ? await response.text() : "";
-            throw new Error(message || "Unable to test this server. Try again.");
+            const failure: unknown = await response.json();
+
+            if (response.status === 400 && isRecord(failure) && typeof failure.message === "string") {
+                throw new DiscoveryError(failure.message);
+            }
+
+            throw new Error();
         }
 
         const tools: unknown = await response.json();
 
         if (!Array.isArray(tools) || tools.length === 0) {
-            throw new Error("This server did not offer a supported read-only search tool.");
+            throw new DiscoveryError("No compatible read-only tool is available. Check the server address.");
         }
 
         return tools;
