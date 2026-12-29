@@ -25,7 +25,7 @@ Hover over a layout button or press **Tab** to focus it and see a tooltip. Press
 
 ### Chat
 
-New chats start in **General** with **Gemma 4 E2B**. Open the assistant picker in the composer to search 39 modes or browse seven categories. Star assistants to save them as favorites. The browser remembers favorites and your five most recent selections in local storage.
+New chats start in **General** with **Gemma 4 12B**. Open the assistant picker in the composer to search 39 modes or browse seven categories. Star assistants to save them as favorites. The browser remembers favorites and your five most recent selections in local storage.
 
 After stopping a response or encountering a model error, select **Retry** to reuse the saved prompt and its attachments. This also works when you reopen an unanswered chat. With the composer empty, **Send** or **Enter** with **Enter to send** enabled does the same thing. You can type a different prompt and send it instead.
 
@@ -83,23 +83,14 @@ The workspace displays sanitized Markdown and supports copying or inspecting the
 
 ## Supported models
 
-Install the Ollama models assigned to the [assistant modes](#assistant-modes) you plan to use. Install all five to use every mode.
+Install the Ollama models assigned to the [assistant modes](#assistant-modes) you plan to use. Install all four to use every mode.
 
 | Model | Ollama tag | Best for |
 | --- | --- | --- |
 | Qwen Coder 7B | `qwen2.5-coder:7b` | Fast, lightweight coding questions and snippets. |
-| Qwen Coder 14B | `qwen2.5-coder:14b` | More involved implementation, debugging, and code reasoning. |
-| Gemma 4 E2B | `gemma4:e2b` | Everyday questions, explanations, drafting, and summaries. Used by General mode. |
+| Gemma 4 12B | `gemma4:12b` | General assistance, writing, complex debugging, architecture, reviews, refactoring, and technical documentation. |
 | Phi-4 | `phi4` | Math, analysis, logic, and technical problem solving. |
 | Phi-4 mini Reasoning | `phi4-mini-reasoning:3.8b` | Lightweight reasoning for multi-step math and logic problems. |
-
-### Reasoning
-
-**Gemma 4 E2B** has a **Reasoning** checkbox beside **Enter to send**. It starts checked. Leave it on for complex questions or turn it off to skip the extra thinking step. Hover over the label or focus the checkbox for an explanation. The setting lasts until you reload or open another chat.
-
-Among the supported models, only Gemma 4 E2B offers an [Ollama thinking switch](https://docs.ollama.com/capabilities/thinking). The Phi-4 and Qwen models omit this control, including Phi-4 mini Reasoning.
-
-![Reasoning enabled for Gemma 4 E2B with its tooltip in Orbital Dark](Documentation/screenshots/reasoning.png)
 
 ## Assistant modes
 
@@ -109,20 +100,20 @@ The assistant determines the model shown in the header. See the [assistant promp
 
 | Category | Assistant modes | Assigned model |
 | --- | --- | --- |
-| General | General, Brainstorming | Gemma 4 E2B |
+| General | General, Brainstorming | Gemma 4 12B |
 | General | Planning, Decision Making | Phi-4 |
-| Writing | Professional Writing, Creative Writing, Proofreading, Email Assistant, Summarization | Gemma 4 E2B |
-| Writing | Technical Writing | Qwen Coder 7B |
+| Writing | Professional Writing, Creative Writing, Proofreading, Email Assistant, Summarization | Gemma 4 12B |
+| Writing | Technical Writing | Gemma 4 12B |
 | Analysis | Data Analysis, Analytical Reasoning, Technical Problem Solving | Phi-4 |
 | Analysis | Math, Logical Reasoning | Phi-4 mini Reasoning |
 | Documents | Document Analysis, Document Comparison | Phi-4 |
-| Documents | Document Summarization, Information Extraction | Gemma 4 E2B |
+| Documents | Document Summarization, Information Extraction | Gemma 4 12B |
 | Business | Business Analyst, Project Management, Requirements Analysis, SWOT Analysis | Phi-4 |
-| Business | Meeting Notes, Marketing Assistant | Gemma 4 E2B |
-| Learning | Personal Tutor, Study Guide, Quiz Generator, Explain a Concept | Gemma 4 E2B |
+| Business | Meeting Notes, Marketing Assistant | Gemma 4 12B |
+| Learning | Personal Tutor, Study Guide, Quiz Generator, Explain a Concept | Gemma 4 12B |
 | Learning | Research Assistant | Phi-4 |
-| Development | .NET Developer, Front End Developer, Python Developer, Unit Tests, Databases, Documentation | Qwen Coder 7B |
-| Development | Code Review, Software Architecture, Debugging | Qwen Coder 14B |
+| Development | .NET Developer, Front End Developer, Python Developer, Unit Tests, Databases | Qwen Coder 7B |
+| Development | Code Review, Software Architecture, Debugging, Documentation | Gemma 4 12B |
 
 You can paste text or attach files in any assistant mode. For **Document Comparison**, give each version a distinct filename. Audio transcription is unavailable.
 
@@ -168,8 +159,7 @@ Reserve port `5118` for the installed app and use a different port for developme
 
    ```bash
    ollama pull qwen2.5-coder:7b
-   ollama pull qwen2.5-coder:14b
-   ollama pull gemma4:e2b
+   ollama pull gemma4:12b
    ollama pull phi4
    ollama pull phi4-mini-reasoning:3.8b
    ```

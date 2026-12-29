@@ -7,12 +7,10 @@ public static class ChatModelOptions
 {
     public static IReadOnlyList<ChatModelOption> All { get; } =
     [
-        new(AssistantCatalog.Gemma, "Gemma 4 E2B", "General assistant",
-            "Compact general-purpose assistant for explanations, drafting, summaries, and everyday questions."),
         new(AssistantCatalog.Coder, "Qwen Coder 7B", "Fast coding",
             "Fast, lightweight coding help for quick snippets and straightforward programming tasks."),
-        new(AssistantCatalog.LargeCoder, "Qwen Coder 14B", "Main coding model",
-            "Primary coding model for involved implementation, debugging, and code reasoning."),
+        new(AssistantCatalog.Gemma12B, "Gemma 4 12B", "General and advanced development",
+            "General assistance, writing, coding, debugging, architecture, reviews, and technical documentation."),
         new(AssistantCatalog.Phi, "Phi-4", "Technical reasoning",
             "Technical reasoning for analytical, math, logic, and technical problem-solving tasks."),
         new(AssistantCatalog.Math, "Phi-4 mini Reasoning", "Math reasoning",
@@ -26,5 +24,5 @@ public static class ChatModelOptions
     }
 
     // Only models whose Ollama thinking.values includes both true and false support this control.
-    public static bool SupportsThinking(string model) => model == AssistantCatalog.Gemma;
+    public static bool SupportsThinking(string model) => false;
 }
