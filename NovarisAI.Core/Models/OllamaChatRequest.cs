@@ -7,7 +7,7 @@ using System.Text.Json.Serialization;
 /// </summary>
 public sealed class OllamaChatRequest
 {
-    public string Model { get; set; } = "gemma4:12b";
+    public string Model { get; set; } = "gemma4:e2b";
     public List<OllamaMessage> Messages { get; set; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Think { get; set; }
