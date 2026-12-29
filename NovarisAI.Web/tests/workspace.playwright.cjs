@@ -13,12 +13,12 @@ const assembly = path.resolve(process.env.NOVARIS_VERIFY_ASSEMBLY ||
 const artifacts = path.resolve(root, '../.artifacts/HybridQA');
 const modelPrompt = 'Compare local models for coding';
 const comparison = [
-    'Start with **Qwen Coder 7B** for quick edits. Try Gemma 4 12B for larger refactors.',
+    'Start with **Qwen Coder 3B** for quick edits. Try Gemma 4 E2B for larger refactors.',
     '',
     '| Model | Size |',
     '| --- | --- |',
-    '| Qwen Coder 7B | 4.7 GB |',
-    '| Gemma 4 12B | 8.0 GB |',
+    '| Qwen Coder 3B | 4.7 GB |',
+    '| Gemma 4 E2B | 8.0 GB |',
     '',
     'These are disk sizes. Working memory depends on context length.'
 ].join('\n');
@@ -95,32 +95,34 @@ async function send(page, prompt) {
 }
 
 const modes = [
-    ['General', 'gemma4:12b', [
+    ['General', 'gemma4:e2b', [
         ['General', 0.6], ['Brainstorming', 0.8]
     ]],
-    ['General', 'phi4', [['Planning', 0.3], ['DecisionMaking', 0.2]]],
-    ['Writing', 'gemma4:12b', [
+    ['General', 'gemma4:e2b', [['Planning', 0.3], ['DecisionMaking', 0.2]]],
+    ['Writing', 'gemma4:e2b', [
         ['ProfessionalWriting', 0.5], ['CreativeWriting', 0.9], ['Proofreading', 0.1],
         ['EmailAssistant', 0.5], ['Summarization', 0.2]
     ]],
-    ['Writing', 'gemma4:12b', [['TechnicalWriting', 0.4]]],
-    ['Analysis', 'phi4', [['DataAnalysis', 0.2], ['AnalyticalReasoning', 0.2], ['TechnicalProblemSolving', 0.2]]],
+    ['Writing', 'qwen2.5-coder:3b', [['TechnicalWriting', 0.4]]],
+    ['Analysis', 'gemma4:e2b', [['DataAnalysis', 0.2], ['AnalyticalReasoning', 0.2], ['TechnicalProblemSolving', 0.2]]],
     ['Analysis', 'phi4-mini-reasoning:3.8b', [['Math', 0.2], ['LogicalReasoning', 0.1]]],
-    ['Documents', 'phi4', [['DocumentAnalysis', 0.2], ['DocumentComparison', 0.1]]],
-    ['Documents', 'gemma4:12b', [['DocumentSummarization', 0.2], ['InformationExtraction', 0.1]]],
-    ['Business', 'phi4', [
+    ['Documents', 'gemma4:e2b', [['DocumentAnalysis', 0.2], ['DocumentComparison', 0.1]]],
+    ['Documents', 'gemma4:e2b', [['DocumentSummarization', 0.2], ['InformationExtraction', 0.1]]],
+    ['Business', 'gemma4:e2b', [
         ['BusinessAnalyst', 0.3], ['ProjectManagement', 0.3], ['RequirementsAnalysis', 0.2], ['SwotAnalysis', 0.3]
     ]],
-    ['Business', 'gemma4:12b', [['MeetingNotes', 0.2], ['MarketingAssistant', 0.7]]],
-    ['Learning', 'gemma4:12b', [
+    ['Business', 'gemma4:e2b', [['MeetingNotes', 0.2], ['MarketingAssistant', 0.7]]],
+    ['Learning', 'gemma4:e2b', [
         ['PersonalTutor', 0.5], ['StudyGuide', 0.4], ['QuizGenerator', 0.5], ['ExplainConcept', 0.4]
     ]],
-    ['Learning', 'phi4', [['ResearchAssistant', 0.2]]],
-    ['Development', 'qwen2.5-coder:7b', [
+    ['Learning', 'gemma4:e2b', [['ResearchAssistant', 0.2]]],
+    ['Development', 'qwen2.5-coder:3b', [
         ['CSharpDeveloper', 0.2], ['Frontend', 0.6], ['PythonDeveloper', 0.2],
-        ['UnitTests', 0.2], ['SQL', 0.2]
     ]],
-    ['Development', 'gemma4:12b', [['Documentation', 0.6], ['CodeReview', 0.2], ['SoftwareArchitecture', 0.2], ['Debugging', 0.1]]]
+    ['Development', 'qwen2.5-coder:7b', [
+        ['CodeReview', 0.2],
+        ['UnitTests', 0.2], ['SQL', 0.2], ['Documentation', 0.6], ['SoftwareArchitecture', 0.2], ['Debugging', 0.1]
+    ]]
 ];
 
 async function openCategory(page, category) {
@@ -147,10 +149,11 @@ async function chooseMode(page, category, preset) {
 
 async function checkActiveModel(page, tag) {
     const names = {
-        'phi4': 'Phi-4',
+
         'phi4-mini-reasoning:3.8b': 'Phi-4 mini Reasoning',
+        'qwen2.5-coder:3b': 'Qwen Coder 3B',
         'qwen2.5-coder:7b': 'Qwen Coder 7B',
-        'gemma4:12b': 'Gemma 4 12B'
+        'gemma4:e2b': 'Gemma 4 E2B'
     };
     const header = page.locator('[data-active-model]');
     assert.ok(await header.isVisible(), tag);
@@ -164,15 +167,22 @@ async function checkDefaults(page, requests) {
         for (const [preset, temperature] of entries) {
             await chooseMode(page, category, preset);
             await checkActiveModel(page, expected);
-            assert.equal(await page.locator('[data-reasoning]').isVisible(), false, preset);
+            assert.equal(await page.locator('[data-reasoning]').evaluate(el => !el.hidden), expected === 'gemma4:e2b', preset);
             await send(page, 'Check ' + preset);
             const request = requests.at(-1);
             assert.equal(request.model, expected, preset);
-            assert.equal(request.think, undefined, preset);
+            assert.equal(request.think ?? undefined, expected === 'gemma4:e2b' ? true : undefined, preset);
             assert.equal(request.options.temperature, temperature, preset);
             const system = request.messages.filter(message => message.role === 'system');
             assert.equal(system.length, 1, preset);
             assert.match(system[0].content, /You are Novaris AI/, preset);
+            if (preset === 'General') {
+                const reasoning = page.locator('input[name=Reasoning][type=checkbox]');
+                await reasoning.uncheck();
+                await send(page, 'Check reasoning disabled');
+                assert.equal(requests.at(-1).think, false);
+                await reasoning.check();
+            }
             prompts.add(system[0].content);
         }
     }
@@ -182,7 +192,7 @@ async function checkDefaults(page, requests) {
     await openCategory(page, 'Recent');
     const recent = page.locator('#assistant-picker [data-mode]:visible');
     assert.deepEqual(await recent.evaluateAll(rows => rows.map(row => row.dataset.mode)),
-        ['SoftwareArchitecture', 'Debugging', 'CodeReview', 'Documentation', 'SQL']);
+        ['SoftwareArchitecture', 'Debugging', 'Documentation', 'SQL', 'UnitTests']);
     await page.keyboard.press('Escape');
     console.log('Passed all 39 assistant defaults, temperatures, and distinct system prompts');
 }
@@ -251,7 +261,7 @@ async function checkPickerLayouts(page) {
             await page.mouse.move(0, 0);
             await page.screenshot({ path: prefix + '-picker.png' });
             await picker.locator('[data-choose]:visible').first().click();
-            await checkActiveModel(page, theme === 'light' ? 'gemma4:12b' : 'phi4');
+            await checkActiveModel(page, 'gemma4:e2b');
             console.log('Passed assistant layouts', width, theme);
         }
     }
@@ -297,19 +307,19 @@ async function checkBlockedStorage(page, url) {
 
 async function checkHistory(page, requests) {
     await chooseMode(page, 'General', 'General');
-    await checkActiveModel(page, 'gemma4:12b');
+    await checkActiveModel(page, 'gemma4:e2b');
     // A stale form must not override the model assigned to General.
     await page.locator('[data-chat-request-form]').evaluate(form => {
         const override = document.createElement('input');
         override.type = 'hidden';
         override.name = 'SelectedModel';
-        override.value = 'qwen2.5-coder:7b';
+        override.value = 'qwen2.5-coder:3b';
         form.append(override);
     });
     await send(page, modelPrompt);
-    assert.equal(requests[0].model, 'gemma4:12b');
+    assert.equal(requests[0].model, 'gemma4:e2b');
     assert.equal(requests[0].stream, true);
-    assert.equal(requests[0].think, undefined);
+    assert.equal(requests[0].think, true);
     const original = page.url();
     const draft = page.locator('textarea[name=Prompt]');
     await draft.fill('Notes for the comparison');
@@ -327,7 +337,7 @@ async function checkHistory(page, requests) {
     await page.locator('.mode-trigger').waitFor();
     assert.equal(await draft.inputValue(), 'Separate new chat');
     await send(page, 'Build the solution');
-    assert.equal(requests.at(-1).think, undefined);
+    assert.equal(requests.at(-1).think, true);
     await page.locator('.chat-search').fill('LOCAL MODELS');
     assert.equal(await page.locator('.recent-list a:visible').count(), 1);
     await links.filter({ hasText: modelPrompt }).click();
@@ -337,7 +347,7 @@ async function checkHistory(page, requests) {
     await page.locator('.thread table').waitFor();
     assert.equal(await links.count(), 2);
     await send(page, 'What is the build command?');
-    assert.equal(requests.at(-1).think, undefined);
+    assert.equal(requests.at(-1).think, true);
     assert.equal(await links.count(), 2);
     assert.equal(requests.at(-1).messages.at(-2).content, comparison);
     await page.locator('.chat__message--assistant .open-workspace').first().click();
@@ -349,7 +359,7 @@ async function checkHistory(page, requests) {
     await page.locator('[data-panel-preview] table').waitFor();
     await page.locator('[data-panel-source]').click();
     await page.locator('[data-panel-raw]').waitFor();
-    assert.match(await page.locator('[data-panel-raw]').textContent(), /\*\*Qwen Coder 7B\*\*/);
+    assert.match(await page.locator('[data-panel-raw]').textContent(), /\*\*Qwen Coder 3B\*\*/);
     await page.locator('[data-panel-source]').click();
     await page.locator('[data-panel-expand]').click();
     await page.locator('.workspace[data-view=expanded]').waitFor();
@@ -437,12 +447,12 @@ async function checkStarters(page) {
     const draft = 'First paragraph.\n\nSecond paragraph.';
 
     for (const [name, text, mode, expected] of [
-        ['Review code', 'Review this code and suggest improvements:', 'CodeReview', 'gemma4:12b'],
-        ['Plan a project', 'Help me plan a project to ', 'Planning', 'phi4'],
-        ['Summarize a document', 'Summarize this document:', 'DocumentSummarization', 'gemma4:12b'],
-        ['Analyze data', 'Analyze this data for trends and outliers:', 'DataAnalysis', 'phi4'],
-        ['Improve writing', 'Improve this draft for a professional audience:', 'ProfessionalWriting', 'gemma4:12b'],
-        ['Explain a concept', 'Explain this concept with an example:', 'ExplainConcept', 'gemma4:12b']
+        ['Review code', 'Review this code and suggest improvements:', 'CodeReview', 'qwen2.5-coder:7b'],
+        ['Plan a project', 'Help me plan a project to ', 'Planning', 'gemma4:e2b'],
+        ['Summarize a document', 'Summarize this document:', 'DocumentSummarization', 'gemma4:e2b'],
+        ['Analyze data', 'Analyze this data for trends and outliers:', 'DataAnalysis', 'gemma4:e2b'],
+        ['Improve writing', 'Improve this draft for a professional audience:', 'ProfessionalWriting', 'gemma4:e2b'],
+        ['Explain a concept', 'Explain this concept with an example:', 'ExplainConcept', 'gemma4:e2b']
     ]) {
         const button = page.getByRole('button', { name, exact: true });
         await prompt.fill('');
@@ -649,7 +659,7 @@ async function verify(browser, url, requests) {
     await context.route('**/*', route => route.request().url().startsWith(url + '/') ? route.continue() : route.abort());
     await page.goto(url);
     assert.equal(await page.locator('select[data-chat-model], select[name=SelectedModel]').count(), 0);
-    await checkActiveModel(page, 'gemma4:12b');
+    await checkActiveModel(page, 'gemma4:e2b');
     await checkPicker(page);
     await checkPickerLayouts(page);
     await checkStarters(page);
