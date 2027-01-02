@@ -83,12 +83,11 @@ The workspace displays sanitized Markdown and supports copying or inspecting the
 
 ## Supported models
 
-Install the Ollama models assigned to the [assistant modes](#assistant-modes) you plan to use. Install all four to use every mode.
+Install the Ollama models assigned to the [assistant modes](#assistant-modes) you plan to use. Install all three to use every mode.
 
 | Model | Ollama tag | Best for |
 | --- | --- | --- |
-| Qwen Coder 3B | `qwen2.5-coder:3b` | Coding and technical writing. |
-| Qwen Coder 7B | `qwen2.5-coder:7b` | Code reviews, unit tests, architecture, databases, documentation, and debugging. |
+| Qwen Coder 7B | `qwen2.5-coder:7b` | Implementation, technical writing, code reviews, unit tests, architecture, databases, documentation, and debugging. |
 | Gemma 4 E2B | `gemma4:e2b` | General assistance, writing, analysis, documents, business, and learning. |
 | Phi-4 mini Reasoning | `phi4-mini-reasoning:3.8b` | Multi-step math and logical reasoning. |
 ## Assistant modes
@@ -101,14 +100,13 @@ The assistant determines the model shown in the header. See the [assistant promp
 | --- | --- | --- |
 | General | General, Brainstorming, Planning, Decision Making | Gemma 4 E2B |
 | Writing | Professional Writing, Creative Writing, Proofreading, Email Assistant, Summarization | Gemma 4 E2B |
-| Writing | Technical Writing | Qwen Coder 3B |
+| Writing | Technical Writing | Qwen Coder 7B |
 | Analysis | Data Analysis, Analytical Reasoning, Technical Problem Solving | Gemma 4 E2B |
 | Analysis | Math, Logical Reasoning | Phi-4 mini Reasoning |
 | Documents | Document Analysis, Document Comparison, Document Summarization, Information Extraction | Gemma 4 E2B |
 | Business | Business Analyst, Project Management, Requirements Analysis, SWOT Analysis, Meeting Notes, Marketing Assistant | Gemma 4 E2B |
 | Learning | Personal Tutor, Study Guide, Quiz Generator, Explain a Concept, Research Assistant | Gemma 4 E2B |
-| Development | .NET Developer, Front End Developer, Python Developer | Qwen Coder 3B |
-| Development | Code Review, Unit Tests, Databases, Software Architecture, Debugging, Documentation | Qwen Coder 7B |
+| Development | .NET Developer, Front End Developer, Python Developer, Code Review, Unit Tests, Databases, Software Architecture, Debugging, Documentation | Qwen Coder 7B |
 You can paste text or attach files in any assistant mode. For **Document Comparison**, give each version a distinct filename. Audio transcription is unavailable.
 
 ## Attach files
@@ -152,7 +150,6 @@ Reserve port `5118` for the installed app and use a different port for developme
 3. Download one or more supported models. For example:
 
    ```bash
-   ollama pull qwen2.5-coder:3b
    ollama pull qwen2.5-coder:7b
    ollama pull gemma4:e2b
    ollama pull phi4-mini-reasoning:3.8b

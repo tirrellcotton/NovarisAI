@@ -9,10 +9,8 @@ public static class ChatModelOptions
     [
         new(AssistantCatalog.Gemma, "Gemma 4 E2B", "General and analytical assistance",
             "General assistance, writing, analysis, and business tasks."),
-        new(AssistantCatalog.Coder, "Qwen Coder 3B", "Development",
-            "Coding help for implementation, reviews, architecture, debugging, and technical documentation."),
-        new(AssistantCatalog.LargeCoder, "Qwen Coder 7B", "Advanced development",
-            "Coding help for tests, architecture, databases, documentation, and debugging."),
+        new(AssistantCatalog.Coder, "Qwen Coder 7B", "Development",
+            "Coding help for implementation, reviews, tests, databases, architecture, debugging, and technical documentation."),
         new(AssistantCatalog.Math, "Phi-4 mini Reasoning", "Math reasoning",
             "Lightweight 3.8B model designed for multi-step math and logic problems.")
     ];
