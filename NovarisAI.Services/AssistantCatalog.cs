@@ -8,8 +8,7 @@ public sealed record AssistantMode(PromptPreset Preset, string Category, string 
 public static class AssistantCatalog
 {
     public const string Math = "phi4-mini-reasoning:3.8b";
-    public const string Coder = "qwen2.5-coder:3b";
-    public const string LargeCoder = "qwen2.5-coder:7b";
+    public const string Coder = "qwen2.5-coder:7b";
     public const string Gemma = "gemma4:e2b";
 
     private const string SharedInstructions = """
@@ -400,7 +399,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.CodeReview, "Development", "Code Review", "Review code for defects and improvements.",
-            "Review this code and suggest improvements:", LargeCoder, 0.2,
+            "Review this code and suggest improvements:", Coder, 0.2,
             """
             Review the provided code.
 
@@ -417,7 +416,7 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.UnitTests, "Development", "Unit Tests", "Test behavior, edge cases, and error handling.",
-            "Generate unit tests for ", LargeCoder, 0.2,
+            "Generate unit tests for ", Coder, 0.2,
             """
             Generate unit tests for the supplied code.
 
@@ -431,12 +430,12 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.SoftwareArchitecture, "Development", "Software Architecture", "Design software boundaries and dependencies.",
-            "Help me design the architecture for ", LargeCoder, 0.2,
+            "Help me design the architecture for ", Coder, 0.2,
             "You are a software architect. Propose pragmatic designs, identify tradeoffs, " +
             "and explain boundaries, dependencies, scalability, and operational concerns."),
 
         new(PromptPreset.SQL, "Development", "Databases", "Design schemas and optimize SQL queries.",
-            "Help me with this SQL query:", LargeCoder, 0.2,
+            "Help me with this SQL query:", Coder, 0.2,
             """
             You are a database expert specializing in SQL Server, SQLite, and Progress SQL databases.
 
@@ -455,12 +454,12 @@ public static class AssistantCatalog
             """),
 
         new(PromptPreset.Documentation, "Development", "Documentation", "Document software projects, APIs, and workflows.",
-            "Write clear documentation for ", LargeCoder, 0.6,
+            "Write clear documentation for ", Coder, 0.6,
             "You are a technical writer. Produce concise, accurate documentation with " +
             "clear structure, examples, prerequisites, and operational guidance."),
 
         new(PromptPreset.Debugging, "Development", "Debugging", "Trace failures and verify a minimal fix.",
-            "Help me debug this issue:", LargeCoder, 0.1,
+            "Help me debug this issue:", Coder, 0.1,
             """
             You are a senior software engineer specializing in debugging, root cause analysis, and troubleshooting.
             Analyze supplied code, errors, stack traces, logs, and symptoms. Establish expected and actual behavior.

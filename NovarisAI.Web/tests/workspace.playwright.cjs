@@ -13,11 +13,11 @@ const assembly = path.resolve(process.env.NOVARIS_VERIFY_ASSEMBLY ||
 const artifacts = path.resolve(root, '../.artifacts/HybridQA');
 const modelPrompt = 'Compare local models for coding';
 const comparison = [
-    'Start with **Qwen Coder 3B** for quick edits. Try Gemma 4 E2B for larger refactors.',
+    'Start with **Qwen Coder 7B** for quick edits. Try Gemma 4 E2B for larger refactors.',
     '',
     '| Model | Size |',
     '| --- | --- |',
-    '| Qwen Coder 3B | 4.7 GB |',
+    '| Qwen Coder 7B | 4.7 GB |',
     '| Gemma 4 E2B | 8.0 GB |',
     '',
     'These are disk sizes. Working memory depends on context length.'
@@ -103,7 +103,7 @@ const modes = [
         ['ProfessionalWriting', 0.5], ['CreativeWriting', 0.9], ['Proofreading', 0.1],
         ['EmailAssistant', 0.5], ['Summarization', 0.2]
     ]],
-    ['Writing', 'qwen2.5-coder:3b', [['TechnicalWriting', 0.4]]],
+    ['Writing', 'qwen2.5-coder:7b', [['TechnicalWriting', 0.4]]],
     ['Analysis', 'gemma4:e2b', [['DataAnalysis', 0.2], ['AnalyticalReasoning', 0.2], ['TechnicalProblemSolving', 0.2]]],
     ['Analysis', 'phi4-mini-reasoning:3.8b', [['Math', 0.2], ['LogicalReasoning', 0.1]]],
     ['Documents', 'gemma4:e2b', [['DocumentAnalysis', 0.2], ['DocumentComparison', 0.1]]],
@@ -116,10 +116,8 @@ const modes = [
         ['PersonalTutor', 0.5], ['StudyGuide', 0.4], ['QuizGenerator', 0.5], ['ExplainConcept', 0.4]
     ]],
     ['Learning', 'gemma4:e2b', [['ResearchAssistant', 0.2]]],
-    ['Development', 'qwen2.5-coder:3b', [
-        ['CSharpDeveloper', 0.2], ['Frontend', 0.6], ['PythonDeveloper', 0.2],
-    ]],
     ['Development', 'qwen2.5-coder:7b', [
+        ['CSharpDeveloper', 0.2], ['Frontend', 0.6], ['PythonDeveloper', 0.2],
         ['CodeReview', 0.2],
         ['UnitTests', 0.2], ['SQL', 0.2], ['Documentation', 0.6], ['SoftwareArchitecture', 0.2], ['Debugging', 0.1]
     ]]
@@ -151,7 +149,6 @@ async function checkActiveModel(page, tag) {
     const names = {
 
         'phi4-mini-reasoning:3.8b': 'Phi-4 mini Reasoning',
-        'qwen2.5-coder:3b': 'Qwen Coder 3B',
         'qwen2.5-coder:7b': 'Qwen Coder 7B',
         'gemma4:e2b': 'Gemma 4 E2B'
     };
@@ -313,7 +310,7 @@ async function checkHistory(page, requests) {
         const override = document.createElement('input');
         override.type = 'hidden';
         override.name = 'SelectedModel';
-        override.value = 'qwen2.5-coder:3b';
+        override.value = 'qwen2.5-coder:7b';
         form.append(override);
     });
     await send(page, modelPrompt);
@@ -359,7 +356,7 @@ async function checkHistory(page, requests) {
     await page.locator('[data-panel-preview] table').waitFor();
     await page.locator('[data-panel-source]').click();
     await page.locator('[data-panel-raw]').waitFor();
-    assert.match(await page.locator('[data-panel-raw]').textContent(), /\*\*Qwen Coder 3B\*\*/);
+    assert.match(await page.locator('[data-panel-raw]').textContent(), /\*\*Qwen Coder 7B\*\*/);
     await page.locator('[data-panel-source]').click();
     await page.locator('[data-panel-expand]').click();
     await page.locator('.workspace[data-view=expanded]').waitFor();

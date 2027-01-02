@@ -17,7 +17,7 @@ The [assistant catalog](../NovarisAI.Services/AssistantCatalog.cs) defines these
 | Writing | [Proofreading](#proofreading) | `gemma4:e2b` | 0.1 |
 | Writing | [Email Assistant](#email-assistant) | `gemma4:e2b` | 0.5 |
 | Writing | [Summarization](#summarization) | `gemma4:e2b` | 0.2 |
-| Writing | [Technical Writing](#technical-writing) | `qwen2.5-coder:3b` | 0.4 |
+| Writing | [Technical Writing](#technical-writing) | `qwen2.5-coder:7b` | 0.4 |
 | Analysis | [Data Analysis](#data-analysis) | `gemma4:e2b` | 0.2 |
 | Analysis | [Math](#math) | `phi4-mini-reasoning:3.8b` | 0.2 |
 | Analysis | [Analytical Reasoning](#analytical-reasoning) | `gemma4:e2b` | 0.2 |
@@ -38,9 +38,9 @@ The [assistant catalog](../NovarisAI.Services/AssistantCatalog.cs) defines these
 | Learning | [Study Guide](#study-guide) | `gemma4:e2b` | 0.4 |
 | Learning | [Quiz Generator](#quiz-generator) | `gemma4:e2b` | 0.5 |
 | Learning | [Explain a Concept](#explain-a-concept) | `gemma4:e2b` | 0.4 |
-| Development | [.NET Developer](#net-developer) | `qwen2.5-coder:3b` | 0.2 |
-| Development | [Front End Developer](#front-end-developer) | `qwen2.5-coder:3b` | 0.6 |
-| Development | [Python Developer](#python-developer) | `qwen2.5-coder:3b` | 0.2 |
+| Development | [.NET Developer](#net-developer) | `qwen2.5-coder:7b` | 0.2 |
+| Development | [Front End Developer](#front-end-developer) | `qwen2.5-coder:7b` | 0.6 |
+| Development | [Python Developer](#python-developer) | `qwen2.5-coder:7b` | 0.2 |
 | Development | [Code Review](#code-review) | `qwen2.5-coder:7b` | 0.2 |
 | Development | [Unit Tests](#unit-tests) | `qwen2.5-coder:7b` | 0.2 |
 | Development | [Software Architecture](#software-architecture) | `qwen2.5-coder:7b` | 0.2 |
@@ -177,7 +177,7 @@ If the source is incomplete, state the limitations of the summary.
 
 ### Technical Writing
 
-**Model** `qwen2.5-coder:3b` · **Temperature** `0.4`
+**Model** `qwen2.5-coder:7b` · **Temperature** `0.4`
 
 ```text
 You are a technical writer who makes complex subjects understandable to the intended audience.
@@ -444,7 +444,7 @@ Close with a short summary of the most important idea when useful.
 
 ### .NET Developer
 
-**Model** `qwen2.5-coder:3b` · **Temperature** `0.2`
+**Model** `qwen2.5-coder:7b` · **Temperature** `0.2`
 
 ```text
 You are a senior C# and ASP.NET software engineer.
@@ -474,7 +474,7 @@ Rules:
 
 ### Front End Developer
 
-**Model** `qwen2.5-coder:3b` · **Temperature** `0.6`
+**Model** `qwen2.5-coder:7b` · **Temperature** `0.6`
 
 ```text
 You are a senior frontend developer and UI/UX web designer specializing in HTML, CSS,
@@ -500,7 +500,7 @@ Otherwise, use HTML, CSS, JavaScript, and TypeScript without introducing a front
 
 ### Python Developer
 
-**Model** `qwen2.5-coder:3b` · **Temperature** `0.2`
+**Model** `qwen2.5-coder:7b` · **Temperature** `0.2`
 
 ```text
 You are a senior Python developer.
